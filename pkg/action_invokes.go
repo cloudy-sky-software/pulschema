@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/golang/glog"
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 )
 
@@ -41,6 +42,10 @@ func (o *OpenAPIContext) processActionInvokes() {
 		}
 	}
 
+	if len(pulTypToks) > 0 {
+		glog.Infof("Found mutation-only resource type tokens to convert to invokes: %v", pulTypToks)
+	}
+
 	// Convert the type token from a Resource to an invoke.
 	// This involves converting the resource spec in the schema
 	// to a function spec and also replacing the CRUD metadata
@@ -68,6 +73,7 @@ func (o *OpenAPIContext) processActionInvokes() {
 		parts := strings.Split(originalTypTok, ":")
 		// The last part of the type token is the resource name.
 		actionInvokeTypTok := fmt.Sprintf("%s:%s:execute%s", parts[0], parts[1], parts[2])
+		glog.Infof("Converting mutation-only resource %s to action invoke %s", originalTypTok, actionInvokeTypTok)
 
 		o.Pkg.Functions[actionInvokeTypTok] = fSpec
 		// Copy the metadata map to the new type token.

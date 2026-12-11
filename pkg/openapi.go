@@ -104,6 +104,11 @@ type OpenAPIContext struct {
 	// https://www.pulumi.com/docs/iac/concepts/resources/names/#types
 	ModuleNameOverrides map[string]string
 
+	// ProcessMutationOnlyEndpointsAsInvokes causes resource type tokens
+	// that are deemed to only have a mutation endpoint to be converted
+	// to invokes (aka Pulumi functions) instead of resources.
+	ProcessMutationOnlyResourcesAsInvokes *bool
+
 	// resourceCRUDMap is a map of the Pulumi resource type
 	// token to its CRUD endpoints.
 	resourceCRUDMap map[string]*CRUDOperationsMap
@@ -584,7 +589,10 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 		return nil, o.Doc, errors.Wrap(err, "adding query params to resources")
 	}
 
-	o.processActionInvokes()
+	if o.ProcessMutationOnlyResourcesAsInvokes != nil && *o.ProcessMutationOnlyResourcesAsInvokes {
+		glog.Info("Will look for and convert mutation-only resource type tokens as invokes...")
+		o.processActionInvokes()
+	}
 
 	return &ProviderMetadata{
 		AllowedResourcesWithoutReadEndpoint: o.AllowedResourcesWithoutReadEndpoint,
