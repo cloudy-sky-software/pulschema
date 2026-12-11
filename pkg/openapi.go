@@ -584,39 +584,7 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 		return nil, o.Doc, errors.Wrap(err, "adding query params to resources")
 	}
 
-	// Go through the resource metadata map to
-	// find any type tokens that only have a
-	// single entry in them. Such type tokens
-	// will be converted to "action" invokes.
-	pulTypToks := make([]string, 0)
-	for tok, m := range o.resourceCRUDMap {
-		// If the read endpoint is set, skip it.
-		// The type token might a GET-based invoke.
-		if m.R != nil {
-			continue
-		}
-
-		switch {
-		case m.C != nil && m.U == nil && m.D == nil && m.P == nil:
-			fallthrough
-		case m.C == nil && m.U != nil && m.D == nil && m.P == nil:
-			fallthrough
-		case m.C == nil && m.U == nil && m.D != nil && m.P == nil:
-			fallthrough
-		case m.C == nil && m.U == nil && m.D == nil && m.P != nil:
-			pulTypToks = append(pulTypToks, tok)
-		}
-	}
-
-	for _, s := range pulTypToks {
-		// TODO: Convert the type token from a Resource to an invoke.
-		// This involves converting the resource spec in the schema
-		// to a function spec and also replacing the CRUD metadata
-		// for it with the new token name.
-		//
-		// The token name format for "action" invokes should be:
-		// <package>:<module>:execute<ExistingResourceName>
-	}
+	o.processActionInvokes()
 
 	return &ProviderMetadata{
 		AllowedResourcesWithoutReadEndpoint: o.AllowedResourcesWithoutReadEndpoint,
