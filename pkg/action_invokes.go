@@ -2,6 +2,7 @@ package pkg
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
@@ -18,6 +19,13 @@ func (o *OpenAPIContext) processActionInvokes() {
 		// The type token might already be a
 		// GET-based invoke.
 		if m.R != nil {
+			continue
+		}
+
+		// If the provider requests to allows this resource type token
+		// to be a valid "resource" without a read endpoint, then skip
+		// it.
+		if slices.Contains(o.AllowedResourcesWithoutReadEndpoint, tok) {
 			continue
 		}
 

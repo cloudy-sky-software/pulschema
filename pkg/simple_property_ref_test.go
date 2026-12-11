@@ -18,6 +18,8 @@ func TestSimplePropertyRef(t *testing.T) {
 		Pkg: &testPulumiPkg,
 	}
 
+	openAPICtx.AllowedResourcesWithoutReadEndpoint = []string{"fake-package:fakeresource/v2:FakeResource"}
+
 	csharpNamespaces := map[string]string{
 		"": providerNamespace,
 	}
