@@ -30,6 +30,12 @@ func (o *OpenAPIContext) processActionInvokes() {
 			continue
 		}
 
+		// TODO: The endpoint might have path params that need to be
+		// collected and added to the required inputs slice since
+		// a resource doesn't require path params as inputs
+		// when the path param refers to its own ID but
+		// the action invoke is an atomic operation which
+		// needs the ID as an input.
 		switch {
 		case m.C != nil && m.U == nil && m.D == nil && m.P == nil:
 			fallthrough

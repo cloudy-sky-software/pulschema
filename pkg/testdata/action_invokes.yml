@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: Fake API
+  version: "2.0"
+servers:
+  - url: https://api.fake.com
+    description: production
+
+components:
+  schemas:
+    a_string_prop:
+      type: string
+    request_object_type:
+      type: object
+      properties:
+        simple_prop:
+          $ref: "#/components/schemas/a_string_prop"
+    response_object_type:
+      type: object
+      properties:
+        another_prop:
+          $ref: "#/components/schemas/a_string_prop"
+
+paths:
+  /v2/fakeResource:
+    post:
+      operationId: create_fake_resource
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/request_object_type"
+      responses:
+        "200":
+          description: The response will be a JSON object with a key called `action`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/response_object_type"
+
+  /v2/fakeResource/snapshot:
+    post:
+      operationId: create_fake_resource_snapshot
+      responses:
+        "200":
+          description: Create a snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  snapshot_id:
+                    type: string
+
+  /v2/fakeResource/{id}/action:
+    parameters:
+      - name: id
+        description: The fake resource's ID.
+        required: true
+        schema:
+          type: string
+        in: path
+    post:
+      operationId: fake_resource_action
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                do_it:
+                  type: string
+              required:
+                - do_it
+      responses:
+        "204":
+          description: Action was executed.
+
+  /v2/simpleResource:
+    get:
+      operationId: get_simple_resource
+      responses:
+        "200":
+          description: The response will be a JSON object with a key called `action`.
+          content:
+            text/plain:
+              schema:
+                type: string
