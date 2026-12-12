@@ -52,7 +52,7 @@ paths:
                   snapshot_id:
                     type: string
 
-  /v2/fakeResource/{id}/action:
+  /v2/fakeResource/{parent_id}/{id}/action:
     parameters:
       - name: id
         description: The fake resource's ID.
@@ -60,8 +60,20 @@ paths:
         schema:
           type: string
         in: path
+      - name: parent_id
+        required: true
+        schema:
+          type: string
+        in: path
     post:
       operationId: fake_resource_action
+      parameters:
+        - name: id
+          description: The ID to pass to this action.
+          required: true
+          schema:
+            type: string
+          in: path
       requestBody:
         content:
           application/json:
@@ -75,6 +87,19 @@ paths:
       responses:
         "204":
           description: Action was executed.
+
+  /v2/fakeResource/snapshot/{snapshot_id}:
+    delete:
+      operationId: delete_fake_resource_snapshot_item
+      parameters:
+        - name: snapshot_id
+          required: true
+          schema:
+            type: string
+          in: path
+      responses:
+        "204":
+          description: Snapshot was deleted.
 
   /v2/simpleResource:
     get:

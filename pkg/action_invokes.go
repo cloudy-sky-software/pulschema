@@ -2,10 +2,14 @@ package pkg
 
 import (
 	"fmt"
+	"maps"
+	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/golang/glog"
+	"github.com/pulumi/pulumi/pkg/v3/codegen"
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 )
 
@@ -14,7 +18,10 @@ import (
 // have a single entry in them. Such type tokens
 // will be converted to "action" invokes.
 func (o *OpenAPIContext) processActionInvokes() {
-	pulTypToks := make([]string, 0)
+	type action struct {
+		token, path, method string
+	}
+	actions := make([]action, 0)
 	for tok, m := range o.resourceCRUDMap {
 		// If the read endpoint is set, skip it.
 		// The type token might already be a
@@ -30,26 +37,16 @@ func (o *OpenAPIContext) processActionInvokes() {
 			continue
 		}
 
-		// TODO: The endpoint might have path params that need to be
-		// collected and added to the required inputs slice since
-		// a resource doesn't require path params as inputs
-		// when the path param refers to its own ID but
-		// the action invoke is an atomic operation which
-		// needs the ID as an input.
 		switch {
 		case m.C != nil && m.U == nil && m.D == nil && m.P == nil:
-			fallthrough
+			actions = append(actions, action{tok, *m.C, http.MethodPost})
 		case m.C == nil && m.U != nil && m.D == nil && m.P == nil:
-			fallthrough
+			actions = append(actions, action{tok, *m.U, http.MethodPatch})
 		case m.C == nil && m.U == nil && m.D != nil && m.P == nil:
-			fallthrough
+			actions = append(actions, action{tok, *m.D, http.MethodDelete})
 		case m.C == nil && m.U == nil && m.D == nil && m.P != nil:
-			pulTypToks = append(pulTypToks, tok)
+			actions = append(actions, action{tok, *m.P, http.MethodPut})
 		}
-	}
-
-	if len(pulTypToks) > 0 {
-		glog.Infof("Found mutation-only resource type tokens to convert to invokes: %v", pulTypToks)
 	}
 
 	// Convert the type token from a Resource to an invoke.
@@ -59,14 +56,46 @@ func (o *OpenAPIContext) processActionInvokes() {
 	//
 	// The token name format for "action" invokes should be:
 	// <package>:<module>:execute<ExistingResourceName>
-	for _, originalTypTok := range pulTypToks {
+	for _, a := range actions {
+		originalTypTok := a.token
 		r := o.Pkg.Resources[originalTypTok]
+		inputProps := maps.Clone(r.InputProperties)
+		requiredInputs := codegen.NewStringSet(r.RequiredInputs...)
+
+		pathItem := o.Doc.Paths.Find(a.path)
+		operation := pathItem.GetOperation(a.method)
+		if a.method == http.MethodPost && operation == nil {
+			// Resource creation can also be mapped to a PUT when there is no POST.
+			operation = pathItem.Put
+		}
+		// An action has no resource state to supply the ID or any other
+		// path parameter, so callers must pass them explicitly.
+		for _, param := range mergeParameters(pathItem.Parameters, operation.Parameters) {
+			if param.Value.In != openapi3.ParameterInPath {
+				continue
+			}
+			paramName := param.Value.Name
+			sdkName := ToSdkName(paramName)
+			if sdkName != paramName {
+				addNameOverride(sdkName, paramName, o.sdkToAPINameMap)
+				addNameOverride(paramName, sdkName, o.apiToSDKNameMap)
+				addNameOverride(paramName, sdkName, o.pathParamNameMap)
+			}
+			if inputProps == nil {
+				inputProps = make(map[string]pschema.PropertySpec)
+			}
+			inputProps[sdkName] = pschema.PropertySpec{
+				Description: param.Value.Description,
+				TypeSpec:    pschema.TypeSpec{Type: openapi3.TypeString},
+			}
+			requiredInputs.Add(sdkName)
+		}
 
 		fSpec := pschema.FunctionSpec{
 			Description: r.Description,
 			Inputs: &pschema.ObjectTypeSpec{
-				Properties: r.InputProperties,
-				Required:   r.RequiredInputs,
+				Properties: inputProps,
+				Required:   requiredInputs.SortedValues(),
 			},
 			ReturnType: &pschema.ReturnTypeSpec{
 				ObjectTypeSpec: &pschema.ObjectTypeSpec{
