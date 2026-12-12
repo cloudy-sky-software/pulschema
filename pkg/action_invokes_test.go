@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestActionInvokes tests if an OpenAPI with "action" endpoint
@@ -25,8 +26,8 @@ func TestActionInvokes(t *testing.T) {
 		"": providerNamespace,
 	}
 
-	_, _, err := openAPICtx.GatherResourcesFromAPI(csharpNamespaces)
-	assert.Nil(t, err)
+	metadata, _, err := openAPICtx.GatherResourcesFromAPI(csharpNamespaces)
+	require.NoError(t, err)
 
 	t.Run("TestRequestSchemaWithSimpleProp", func(t *testing.T) {
 		resourceSpec, ok := testPulumiPkg.Resources["fake-package:fakeresource/v2:FakeResource"]
@@ -56,10 +57,22 @@ func TestActionInvokes(t *testing.T) {
 		funcSpec, ok := testPulumiPkg.Functions["fake-package:fakeresource/v2:executeFakeResourceAction"]
 		assert.Truef(t, ok, "Expected to find a function called executeFakeResourceAction: %v", testPulumiPkg.Functions)
 
-		assert.NotNil(t, funcSpec.Inputs)
-		assert.Contains(t, funcSpec.Inputs.Properties, "id")
+		require.NotNil(t, funcSpec.Inputs)
+		assert.Equal(t, "The parent ID to pass to this action.", funcSpec.Inputs.Properties["parentId"].Description)
+		assert.Equal(t, "string", funcSpec.Inputs.Properties["parentId"].Type)
+		assert.Equal(t, "parentId", metadata.PathParamNameMap["parent_id"])
 		assert.Contains(t, funcSpec.Inputs.Properties, "doIt")
-		assert.Contains(t, funcSpec.Inputs.Required, "doIt")
-		assert.Contains(t, funcSpec.Inputs.Required, "id")
+		assert.ElementsMatch(t, []string{"doIt", "parentId"}, funcSpec.Inputs.Required)
+	})
+
+	t.Run("TestHasBodylessDeleteInvokeWithPathParam", func(t *testing.T) {
+		const token = "fake-package:fakeresource/v2:executeFakeResourceSnapshotItem"
+		funcSpec, ok := testPulumiPkg.Functions[token]
+		require.True(t, ok)
+		require.NotNil(t, funcSpec.Inputs)
+		assert.Equal(t, "string", funcSpec.Inputs.Properties["snapshotId"].Type)
+		assert.Equal(t, []string{"snapshotId"}, funcSpec.Inputs.Required)
+		path := "/v2/fakeResource/snapshot/{snapshot_id}"
+		assert.Equal(t, &CRUDOperationsMap{D: &path}, metadata.ResourceCRUDMap[token])
 	})
 }
