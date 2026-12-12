@@ -58,13 +58,11 @@ func TestActionInvokes(t *testing.T) {
 		assert.Truef(t, ok, "Expected to find a function called executeFakeResourceAction: %v", testPulumiPkg.Functions)
 
 		require.NotNil(t, funcSpec.Inputs)
-		assert.Equal(t, "The ID to pass to this action.", funcSpec.Inputs.Properties["id"].Description)
+		assert.Equal(t, "The parent ID to pass to this action.", funcSpec.Inputs.Properties["parentId"].Description)
 		assert.Equal(t, "string", funcSpec.Inputs.Properties["parentId"].Type)
 		assert.Equal(t, "parentId", metadata.PathParamNameMap["parent_id"])
 		assert.Contains(t, funcSpec.Inputs.Properties, "doIt")
-		assert.Contains(t, funcSpec.Inputs.Required, "doIt")
-		assert.Contains(t, funcSpec.Inputs.Required, "id")
-		assert.Contains(t, funcSpec.Inputs.Required, "parentId")
+		assert.ElementsMatch(t, []string{"doIt", "parentId"}, funcSpec.Inputs.Required)
 	})
 
 	t.Run("TestHasBodylessDeleteInvokeWithPathParam", func(t *testing.T) {

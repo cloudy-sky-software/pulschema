@@ -64,8 +64,9 @@ func (o *OpenAPIContext) processActionInvokes() {
 
 		pathItem := o.Doc.Paths.Find(a.path)
 		operation := pathItem.GetOperation(a.method)
+		// C records the create path, not the HTTP method: gatherResource can
+		// assign it from a PUT-only path, where looking up POST returns nil.
 		if a.method == http.MethodPost && operation == nil {
-			// Resource creation can also be mapped to a PUT when there is no POST.
 			operation = pathItem.Put
 		}
 		// An action has no resource state to supply the ID or any other
