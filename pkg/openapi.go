@@ -268,6 +268,10 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				// If there is a discriminator then we should set this operation
 				// as the read endpoint for each of the types in the mapping.
 				if resourceType.Discriminator != nil {
+					if len(resourceType.Discriminator.Mapping) == 0 {
+						return nil, o.Doc, errors.Errorf("discriminator mapping is missing (disriminator: %s; path: %s; method: %s)", resourceType.Discriminator.PropertyName, currentPath, http.MethodGet)
+					}
+
 					for _, ref := range resourceType.Discriminator.Mapping {
 						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
 						dResource := o.Doc.Components.Schemas[schemaName]
@@ -345,31 +349,14 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				schemaNames := codegen.NewStringSet()
-				if resourceType.Discriminator != nil {
-					for _, ref := range resourceType.Discriminator.Mapping {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
+				if len(resourceType.Discriminator.Mapping) == 0 {
+					return nil, o.Doc, errors.Errorf("discriminator mapping is missing (disriminator: %s; path: %s; method: %s)", resourceType.Discriminator.PropertyName, currentPath, http.MethodPatch)
 				}
 
-				if len(resourceType.OneOf) > 0 {
-					for _, ref := range resourceType.OneOf {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
-				}
-
-				if len(resourceType.AnyOf) > 0 {
-					for _, ref := range resourceType.AnyOf {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
-				}
-
-				for _, n := range schemaNames.SortedValues() {
-					dResource := o.Doc.Components.Schemas[n]
-					resourceName := getResourceTitleFromRequestSchema(n, dResource)
+				for _, ref := range resourceType.Discriminator.Mapping {
+					schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
+					dResource := o.Doc.Components.Schemas[schemaName]
+					resourceName := getResourceTitleFromRequestSchema(schemaName, dResource)
 					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 					setUpdateOperationMapping(typeToken)
 				}
@@ -412,6 +399,10 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
+				if len(resourceType.Discriminator.Mapping) == 0 {
+					return nil, o.Doc, errors.Errorf("discriminator mapping is missing (disriminator: %s; path: %s; method: %s)", resourceType.Discriminator.PropertyName, currentPath, http.MethodPut)
+				}
+
 				for _, ref := range resourceType.Discriminator.Mapping {
 					schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
 					dResource := o.Doc.Components.Schemas[schemaName]
@@ -458,6 +449,10 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				resourceType := jsonReq.Schema.Value
 
 				if resourceType.Discriminator != nil {
+					if len(resourceType.Discriminator.Mapping) == 0 {
+						return nil, o.Doc, errors.Errorf("discriminator mapping is missing (disriminator: %s; path: %s; method: %s)", resourceType.Discriminator.PropertyName, currentPath, http.MethodDelete)
+					}
+
 					for _, ref := range resourceType.Discriminator.Mapping {
 						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
 						dResource := o.Doc.Components.Schemas[schemaName]
