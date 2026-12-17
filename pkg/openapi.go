@@ -186,9 +186,14 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 		// in the crudMap.
 		currentPath := path
 		parentPath := getParentPath(currentPath)
+		parentPathItem := o.Doc.Paths.Find(parentPath)
+		if parentPathItem != nil {
+			return nil, o.Doc, errors.Errorf("parent path item not found: %s", parentPath)
+		}
+
 		module, err := getModuleFromPath(currentPath, o.UseParentResourceAsModule, o.ModuleNameOverrides)
 		if err != nil {
-			return nil, o.Doc, fmt.Errorf("generate module from path: %w", err)
+			return nil, o.Doc, errors.Errorf("generate module from path: %w", err)
 		}
 
 		// Check each HTTP method for this path
@@ -361,7 +366,11 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 					setUpdateOperationMapping(typeToken)
 				}
 			} else {
-				resourceName := getResourceTitleFromOperationID(pathItem.Patch.OperationID, http.MethodPatch, o.OperationIDsHaveTypeSpecNamespace)
+				resourceName, err := getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
+				if err != nil {
+					return nil, o.Doc, errors.Errorf("get resource title from parent path (%s) for current path %s", parentPath, currentPath)
+				}
+
 				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setUpdateOperationMapping(typeToken)
