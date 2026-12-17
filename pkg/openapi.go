@@ -193,7 +193,7 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 
 		module, err := getModuleFromPath(currentPath, o.UseParentResourceAsModule, o.ModuleNameOverrides)
 		if err != nil {
-			return nil, o.Doc, errors.Errorf("generate module from path: %w", err)
+			return nil, o.Doc, fmt.Errorf("generate module from path: %w", err)
 		}
 
 		// Check each HTTP method for this path
