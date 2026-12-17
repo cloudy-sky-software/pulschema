@@ -9,7 +9,7 @@ import (
 )
 
 var numbersRegexp = regexp.MustCompile("^[0-9]+[_-]*[a-zA-Z]+")
-var defaultAllowedPluralResourceNames = []string{"Kubernetes", "Postgres", "Redis"}
+var defaultAllowedPluralResourceNames = []string{"Kubernetes", "Postgres", "Redis", "Kms"}
 
 // ToSdkName converts a property or attribute name to the lowerCamelCase convention that
 // is used in Pulumi schema's properties.
@@ -90,6 +90,7 @@ func getSingularNameForResource(resourceName string, allowedPluralNames []string
 	for _, n := range allowedPluralNames {
 		if strings.HasSuffix(resourceName, n) {
 			allowPluralName = true
+			break
 		}
 	}
 
