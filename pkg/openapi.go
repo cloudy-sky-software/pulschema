@@ -351,20 +351,36 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				if len(resourceType.Discriminator.Mapping) == 0 {
-					return nil, o.Doc, errors.Errorf("discriminator mapping is missing (disriminator: %s; path: %s; method: %s)", resourceType.Discriminator.PropertyName, currentPath, http.MethodPatch)
-				}
+				schemaNames := codegen.NewStringSet()
 
 				for _, ref := range resourceType.Discriminator.Mapping {
 					schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-					dResource := o.Doc.Components.Schemas[schemaName]
-					resourceName := getResourceTitleFromRequestSchema(schemaName, dResource)
+					schemaNames.Add(schemaName)
+				}
+
+				if len(resourceType.OneOf) > 0 {
+					for _, ref := range resourceType.OneOf {
+						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
+						schemaNames.Add(schemaName)
+					}
+				}
+
+				if len(resourceType.AnyOf) > 0 {
+					for _, ref := range resourceType.AnyOf {
+						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
+						schemaNames.Add(schemaName)
+					}
+				}
+
+				for _, n := range schemaNames.SortedValues() {
+					dResource := o.Doc.Components.Schemas[n]
+					resourceName := getResourceTitleFromRequestSchema(n, dResource)
 					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 					setUpdateOperationMapping(typeToken)
 				}
 			} else {
 				var resourceName string
-				if parentPathItem != nil {
+				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
 					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
 				}
 
@@ -409,20 +425,36 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				if len(resourceType.Discriminator.Mapping) == 0 {
-					return nil, o.Doc, errors.Errorf("discriminator mapping is missing (disriminator: %s; path: %s; method: %s)", resourceType.Discriminator.PropertyName, currentPath, http.MethodPut)
-				}
+				schemaNames := codegen.NewStringSet()
 
 				for _, ref := range resourceType.Discriminator.Mapping {
 					schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-					dResource := o.Doc.Components.Schemas[schemaName]
-					resourceName := getResourceTitleFromRequestSchema(schemaName, dResource)
+					schemaNames.Add(schemaName)
+				}
+
+				if len(resourceType.OneOf) > 0 {
+					for _, ref := range resourceType.OneOf {
+						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
+						schemaNames.Add(schemaName)
+					}
+				}
+
+				if len(resourceType.AnyOf) > 0 {
+					for _, ref := range resourceType.AnyOf {
+						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
+						schemaNames.Add(schemaName)
+					}
+				}
+
+				for _, n := range schemaNames.SortedValues() {
+					dResource := o.Doc.Components.Schemas[n]
+					resourceName := getResourceTitleFromRequestSchema(n, dResource)
 					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 					setPutOperationMapping(typeToken)
 				}
 			} else {
 				var resourceName string
-				if parentPathItem != nil {
+				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
 					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
 				}
 
@@ -466,20 +498,36 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				resourceType := jsonReq.Schema.Value
 
 				if resourceType.Discriminator != nil {
-					if len(resourceType.Discriminator.Mapping) == 0 {
-						return nil, o.Doc, errors.Errorf("discriminator mapping is missing (disriminator: %s; path: %s; method: %s)", resourceType.Discriminator.PropertyName, currentPath, http.MethodDelete)
-					}
+					schemaNames := codegen.NewStringSet()
 
 					for _, ref := range resourceType.Discriminator.Mapping {
 						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						dResource := o.Doc.Components.Schemas[schemaName]
-						resourceName := getResourceTitleFromRequestSchema(schemaName, dResource)
+						schemaNames.Add(schemaName)
+					}
+
+					if len(resourceType.OneOf) > 0 {
+						for _, ref := range resourceType.OneOf {
+							schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
+							schemaNames.Add(schemaName)
+						}
+					}
+
+					if len(resourceType.AnyOf) > 0 {
+						for _, ref := range resourceType.AnyOf {
+							schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
+							schemaNames.Add(schemaName)
+						}
+					}
+
+					for _, n := range schemaNames.SortedValues() {
+						dResource := o.Doc.Components.Schemas[n]
+						resourceName := getResourceTitleFromRequestSchema(n, dResource)
 						typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 						setDeleteOperationMapping(typeToken)
 					}
 				} else {
 					var resourceName string
-					if parentPathItem != nil {
+					if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
 						resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
 					}
 
@@ -492,7 +540,7 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				}
 			} else {
 				var resourceName string
-				if parentPathItem != nil {
+				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
 					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
 				}
 

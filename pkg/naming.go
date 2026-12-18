@@ -9,7 +9,7 @@ import (
 )
 
 var numbersRegexp = regexp.MustCompile("^[0-9]+[_-]*[a-zA-Z]+")
-var defaultAllowedPluralResourceNames = []string{"Kubernetes", "Postgres", "Redis", "Kms"}
+var defaultAllowedPluralResourceNames = []string{"Kms", "Kubernetes", "Postgres", "Redis"}
 
 // ToSdkName converts a property or attribute name to the lowerCamelCase convention that
 // is used in Pulumi schema's properties.
