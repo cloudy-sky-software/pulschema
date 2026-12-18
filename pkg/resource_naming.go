@@ -8,7 +8,6 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/golang/glog"
 	"github.com/google/uuid"
-	"github.com/pkg/errors"
 )
 
 const (
@@ -186,15 +185,15 @@ func getResourceTitleFromOperationID(originalOperationID, method string, isSepar
 	return resourceTitle
 }
 
-func getResourceTitleFromParentPath(pathItem *openapi3.PathItem, isSeparatedByTypeSpecNamespace bool) (string, error) {
+func getResourceTitleFromParentPath(pathItem *openapi3.PathItem, isSeparatedByTypeSpecNamespace bool) string {
 	switch {
 	case pathItem.Post != nil:
-		return getResourceTitleFromOperationID(pathItem.Post.OperationID, http.MethodPost, isSeparatedByTypeSpecNamespace), nil
+		return getResourceTitleFromOperationID(pathItem.Post.OperationID, http.MethodPost, isSeparatedByTypeSpecNamespace)
 	case pathItem.Put != nil:
-		return getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, isSeparatedByTypeSpecNamespace), nil
+		return getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, isSeparatedByTypeSpecNamespace)
 	}
 
-	return "", errors.Errorf("no create endpoint found")
+	return ""
 }
 
 var replaceKeywords = map[string]string{"POST": titleCreate, "Post": titleCreate, "post": keywordCreate, "DELETE": titleDelete, titleDelete: titleDelete, "PUT": titlePut, titlePut: titlePut, titlePatch: titlePatch, "PATCH": titlePatch, "GET": titleGet, titleGet: titleGet}

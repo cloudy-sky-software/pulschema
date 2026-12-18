@@ -187,9 +187,6 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 		currentPath := path
 		parentPath := getParentPath(currentPath)
 		parentPathItem := o.Doc.Paths.Find(parentPath)
-		if parentPathItem != nil {
-			return nil, o.Doc, errors.Errorf("parent path item not found: %s", parentPath)
-		}
 
 		module, err := getModuleFromPath(currentPath, o.UseParentResourceAsModule, o.ModuleNameOverrides)
 		if err != nil {
@@ -366,9 +363,13 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 					setUpdateOperationMapping(typeToken)
 				}
 			} else {
-				resourceName, err := getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
-				if err != nil {
-					return nil, o.Doc, errors.Errorf("get resource title from parent path (%s) for current path %s", parentPath, currentPath)
+				var resourceName string
+				if parentPathItem != nil {
+					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
+				}
+
+				if resourceName == "" {
+					resourceName = getResourceTitleFromOperationID(pathItem.Patch.OperationID, http.MethodPatch, o.OperationIDsHaveTypeSpecNamespace)
 				}
 
 				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
