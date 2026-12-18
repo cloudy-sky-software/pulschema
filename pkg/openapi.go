@@ -270,10 +270,6 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				// If there is a discriminator then we should set this operation
 				// as the read endpoint for each of the types in the mapping.
 				if resourceType.Discriminator != nil {
-					if len(resourceType.Discriminator.Mapping) == 0 {
-						return nil, o.Doc, errors.Errorf("discriminator mapping is missing (disriminator: %s; path: %s; method: %s)", resourceType.Discriminator.PropertyName, currentPath, http.MethodGet)
-					}
-
 					for _, ref := range resourceType.Discriminator.Mapping {
 						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
 						dResource := o.Doc.Components.Schemas[schemaName]
@@ -401,14 +397,8 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			if resourceType.Discriminator != nil {
 				o.processDiscriminatedSchema(module, *resourceType, setPutOperationMapping)
 			} else {
-				var resourceName string
-				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
-					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
-				}
-
-				if resourceName == "" {
-					resourceName = getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, o.OperationIDsHaveTypeSpecNamespace)
-				}
+				resourceName := getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, o.OperationIDsHaveTypeSpecNamespace)
+				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setPutOperationMapping(typeToken)
 			}
@@ -448,27 +438,13 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				if resourceType.Discriminator != nil {
 					o.processDiscriminatedSchema(module, *resourceType, setDeleteOperationMapping)
 				} else {
-					var resourceName string
-					if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
-						resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
-					}
-
-					if resourceName == "" {
-						resourceName = getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
-					}
+					resourceName := getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
 					resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 					setDeleteOperationMapping(typeToken)
 				}
 			} else {
-				var resourceName string
-				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
-					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
-				}
-
-				if resourceName == "" {
-					resourceName = getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
-				}
+				resourceName := getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
 				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setDeleteOperationMapping(typeToken)
