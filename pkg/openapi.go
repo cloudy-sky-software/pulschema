@@ -347,7 +347,9 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				o.processDiscriminatedSchema(module, *resourceType, setUpdateOperationMapping)
+				if err := o.processDiscriminatedSchema(module, *resourceType, setUpdateOperationMapping); err != nil {
+					return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodPatch, err)
+				}
 			} else {
 				var resourceName string
 				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
@@ -395,7 +397,9 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				o.processDiscriminatedSchema(module, *resourceType, setPutOperationMapping)
+				if err := o.processDiscriminatedSchema(module, *resourceType, setPutOperationMapping); err != nil {
+					return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodPut, err)
+				}
 			} else {
 				resourceName := getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, o.OperationIDsHaveTypeSpecNamespace)
 				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
@@ -436,7 +440,9 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				resourceType := jsonReq.Schema.Value
 
 				if resourceType.Discriminator != nil {
-					o.processDiscriminatedSchema(module, *resourceType, setDeleteOperationMapping)
+					if err := o.processDiscriminatedSchema(module, *resourceType, setDeleteOperationMapping); err != nil {
+						return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodDelete, err)
+					}
 				} else {
 					resourceName := getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
 					resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
