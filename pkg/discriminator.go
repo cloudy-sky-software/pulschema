@@ -21,12 +21,14 @@ func (o *OpenAPIContext) processDiscriminatedSchema(module string, schema openap
 		return fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 	}
 
+	hasExplicitTypeMappings := len(schema.Discriminator.Mapping) > 0
+
 	for _, ref := range schema.Discriminator.Mapping {
 		typeToken := getTypeTokenFromSchemaRef(ref.Ref)
 		typeTokens.Add(typeToken)
 	}
 
-	if len(schema.OneOf) > 0 {
+	if !hasExplicitTypeMappings && len(schema.OneOf) > 0 {
 		for _, ref := range schema.OneOf {
 			var typeToken string
 			if ref.Ref == "" {
@@ -42,7 +44,7 @@ func (o *OpenAPIContext) processDiscriminatedSchema(module string, schema openap
 		}
 	}
 
-	if len(schema.AnyOf) > 0 {
+	if !hasExplicitTypeMappings && len(schema.AnyOf) > 0 {
 		for _, ref := range schema.AnyOf {
 			var typeToken string
 			if ref.Ref == "" {
@@ -56,6 +58,10 @@ func (o *OpenAPIContext) processDiscriminatedSchema(module string, schema openap
 			}
 			typeTokens.Add(typeToken)
 		}
+	}
+
+	if !typeTokens.Any() {
+		return errors.Errorf("generating type tokens for discriminator")
 	}
 
 	for _, t := range typeTokens.SortedValues() {
