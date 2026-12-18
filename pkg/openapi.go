@@ -351,33 +351,7 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				schemaNames := codegen.NewStringSet()
-
-				for _, ref := range resourceType.Discriminator.Mapping {
-					schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-					schemaNames.Add(schemaName)
-				}
-
-				if len(resourceType.OneOf) > 0 {
-					for _, ref := range resourceType.OneOf {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
-				}
-
-				if len(resourceType.AnyOf) > 0 {
-					for _, ref := range resourceType.AnyOf {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
-				}
-
-				for _, n := range schemaNames.SortedValues() {
-					dResource := o.Doc.Components.Schemas[n]
-					resourceName := getResourceTitleFromRequestSchema(n, dResource)
-					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
-					setUpdateOperationMapping(typeToken)
-				}
+				o.processDiscriminatedSchema(module, *resourceType, setUpdateOperationMapping)
 			} else {
 				var resourceName string
 				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
@@ -425,33 +399,7 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				schemaNames := codegen.NewStringSet()
-
-				for _, ref := range resourceType.Discriminator.Mapping {
-					schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-					schemaNames.Add(schemaName)
-				}
-
-				if len(resourceType.OneOf) > 0 {
-					for _, ref := range resourceType.OneOf {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
-				}
-
-				if len(resourceType.AnyOf) > 0 {
-					for _, ref := range resourceType.AnyOf {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
-				}
-
-				for _, n := range schemaNames.SortedValues() {
-					dResource := o.Doc.Components.Schemas[n]
-					resourceName := getResourceTitleFromRequestSchema(n, dResource)
-					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
-					setPutOperationMapping(typeToken)
-				}
+				o.processDiscriminatedSchema(module, *resourceType, setPutOperationMapping)
 			} else {
 				var resourceName string
 				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
@@ -498,33 +446,7 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				resourceType := jsonReq.Schema.Value
 
 				if resourceType.Discriminator != nil {
-					schemaNames := codegen.NewStringSet()
-
-					for _, ref := range resourceType.Discriminator.Mapping {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
-
-					if len(resourceType.OneOf) > 0 {
-						for _, ref := range resourceType.OneOf {
-							schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-							schemaNames.Add(schemaName)
-						}
-					}
-
-					if len(resourceType.AnyOf) > 0 {
-						for _, ref := range resourceType.AnyOf {
-							schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-							schemaNames.Add(schemaName)
-						}
-					}
-
-					for _, n := range schemaNames.SortedValues() {
-						dResource := o.Doc.Components.Schemas[n]
-						resourceName := getResourceTitleFromRequestSchema(n, dResource)
-						typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
-						setDeleteOperationMapping(typeToken)
-					}
+					o.processDiscriminatedSchema(module, *resourceType, setDeleteOperationMapping)
 				} else {
 					var resourceName string
 					if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
