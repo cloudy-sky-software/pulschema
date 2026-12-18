@@ -421,7 +421,14 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 					setPutOperationMapping(typeToken)
 				}
 			} else {
-				resourceName := getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, o.OperationIDsHaveTypeSpecNamespace)
+				var resourceName string
+				if parentPathItem != nil {
+					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
+				}
+
+				if resourceName == "" {
+					resourceName = getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, o.OperationIDsHaveTypeSpecNamespace)
+				}
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setPutOperationMapping(typeToken)
 			}
@@ -471,13 +478,27 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 						setDeleteOperationMapping(typeToken)
 					}
 				} else {
-					resourceName := getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
+					var resourceName string
+					if parentPathItem != nil {
+						resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
+					}
+
+					if resourceName == "" {
+						resourceName = getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
+					}
 					resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 					setDeleteOperationMapping(typeToken)
 				}
 			} else {
-				resourceName := getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
+				var resourceName string
+				if parentPathItem != nil {
+					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
+				}
+
+				if resourceName == "" {
+					resourceName = getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
+				}
 				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setDeleteOperationMapping(typeToken)

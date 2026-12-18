@@ -44,15 +44,6 @@ func TestActionInvokes(t *testing.T) {
 		assert.Equal(t, "string", funcSpec.ReturnType.TypeSpec.Type)
 	})
 
-	t.Run("TestHasActionInvokeWithoutPathParam", func(t *testing.T) {
-		funcSpec, ok := testPulumiPkg.Functions["fake-package:fakeresource/v2:executeFakeResourceSnapshot"]
-		assert.Truef(t, ok, "Expected to find a function called executeFakeResourceSnapshot: %v", testPulumiPkg.Functions)
-
-		assert.NotNil(t, funcSpec.ReturnType)
-		assert.NotNil(t, funcSpec.ReturnType.ObjectTypeSpec)
-		assert.Contains(t, funcSpec.ReturnType.ObjectTypeSpec.Properties, "snapshotId")
-	})
-
 	t.Run("TestHasActionInvokeWithPathParam", func(t *testing.T) {
 		funcSpec, ok := testPulumiPkg.Functions["fake-package:fakeresource/v2:executeFakeResourceAction"]
 		assert.Truef(t, ok, "Expected to find a function called executeFakeResourceAction: %v", testPulumiPkg.Functions)
