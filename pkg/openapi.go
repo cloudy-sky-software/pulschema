@@ -5,6 +5,7 @@ package pkg
 import (
 	"fmt"
 	"maps"
+	"math"
 	"net/http"
 	"regexp"
 	"slices"
@@ -1192,7 +1193,12 @@ func (ctx *resourceContext) genPropertySpec(propName string, p openapi3.SchemaRe
 	}
 
 	if p.Value.Default != nil && !p.Value.Type.Is(openapi3.TypeArray) {
-		propertySpec.Default = p.Value.Default
+		// Pulumi only supports int32's at the time of this writing.
+		if v, ok := p.Value.Default.(int64); ok && v <= math.MaxInt32 {
+			propertySpec.Default = p.Value.Default
+		} else if !ok {
+			propertySpec.Default = p.Value.Default
+		}
 	}
 
 	// Is this property marked as a secret?
@@ -1524,7 +1530,12 @@ func (ctx *resourceContext) genProperties(parentName string, typeSchema openapi3
 		// since Pulumi doesn't support it and also it isn't
 		// very helpful anyway for arrays.
 		if value.Value.Default != nil && !value.Value.Type.Is(openapi3.TypeArray) {
-			propertySpec.Default = value.Value.Default
+			// Pulumi only supports int32's at the time of this writing.
+			if v, ok := value.Value.Default.(int64); ok && v <= math.MaxInt32 {
+				propertySpec.Default = value.Value.Default
+			} else if !ok {
+				propertySpec.Default = value.Value.Default
+			}
 		}
 
 		// Is this property marked as a secret?
