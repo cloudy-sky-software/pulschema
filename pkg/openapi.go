@@ -347,10 +347,22 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				if err := o.processDiscriminatedSchema(module, *resourceType, setUpdateOperationMapping); err != nil {
+				if typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType); err != nil {
 					return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodPatch, err)
+				} else {
+					for _, t := range typeTokens {
+						setUpdateOperationMapping(t)
+					}
 				}
 			} else {
+				// Sometimes the PATCH endpoint's operation ID doesn't exactly
+				// line-up with the POST endpoint and so this ends up generating
+				// a new type token that doesn't have any other endpoints mapped
+				// to it. To avoid this, we try to use the parent path's operation
+				// ID as the source for the resource name.
+
+				// The parent path should only be used if the current path ends with
+				// a path param.
 				var resourceName string
 				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
 					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
@@ -397,8 +409,12 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				if err := o.processDiscriminatedSchema(module, *resourceType, setPutOperationMapping); err != nil {
+				if typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType); err != nil {
 					return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodPut, err)
+				} else {
+					for _, t := range typeTokens {
+						setPutOperationMapping(t)
+					}
 				}
 			} else {
 				resourceName := getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, o.OperationIDsHaveTypeSpecNamespace)
@@ -440,8 +456,12 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				resourceType := jsonReq.Schema.Value
 
 				if resourceType.Discriminator != nil {
-					if err := o.processDiscriminatedSchema(module, *resourceType, setDeleteOperationMapping); err != nil {
+					if typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType); err != nil {
 						return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodDelete, err)
+					} else {
+						for _, t := range typeTokens {
+							setDeleteOperationMapping(t)
+						}
 					}
 				} else {
 					resourceName := getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)

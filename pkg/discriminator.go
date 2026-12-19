@@ -9,9 +9,9 @@ import (
 	"github.com/pulumi/pulumi/pkg/v3/codegen"
 )
 
-type opMappingFn func(typeToken string)
-
-func (o *OpenAPIContext) processDiscriminatedSchema(module string, schema openapi3.Schema, opMapping opMappingFn) error {
+// getTypeTokensFromTypeUnions returns Pulumi resource type tokens from discriminator mappings,
+// oneOf and anyOf definitions.
+func (o *OpenAPIContext) getTypeTokensFromTypeUnions(module string, schema openapi3.Schema) ([]string, error) {
 	typeTokens := codegen.NewStringSet()
 
 	getTypeTokenFromSchemaRef := func(ref string) string {
@@ -33,7 +33,7 @@ func (o *OpenAPIContext) processDiscriminatedSchema(module string, schema openap
 			var typeToken string
 			if ref.Ref == "" {
 				if ref.Value.Title == "" {
-					return errors.Errorf("title is required for discriminated schema with inline properties")
+					return nil, errors.Errorf("title is required for discriminated schema with inline properties")
 				}
 				resourceName := getSingularNameForResource(ref.Value.Title, o.allowedPluralResources)
 				typeToken = fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
@@ -49,7 +49,7 @@ func (o *OpenAPIContext) processDiscriminatedSchema(module string, schema openap
 			var typeToken string
 			if ref.Ref == "" {
 				if ref.Value.Title == "" {
-					return errors.Errorf("title is required for discriminated schema with inline properties")
+					return nil, errors.Errorf("title is required for discriminated schema with inline properties")
 				}
 				resourceName := getSingularNameForResource(ref.Value.Title, o.allowedPluralResources)
 				typeToken = fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
@@ -61,12 +61,8 @@ func (o *OpenAPIContext) processDiscriminatedSchema(module string, schema openap
 	}
 
 	if !typeTokens.Any() {
-		return errors.Errorf("generating type tokens for discriminator")
+		return nil, errors.Errorf("generating type tokens for discriminator")
 	}
 
-	for _, t := range typeTokens.SortedValues() {
-		opMapping(t)
-	}
-
-	return nil
+	return typeTokens.SortedValues(), nil
 }
