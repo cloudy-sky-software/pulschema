@@ -347,12 +347,13 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				if typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType); err != nil {
+				typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType)
+				if err != nil {
 					return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodPatch, err)
-				} else {
-					for _, t := range typeTokens {
-						setUpdateOperationMapping(t)
-					}
+				}
+
+				for _, t := range typeTokens {
+					setUpdateOperationMapping(t)
 				}
 			} else {
 				// Sometimes the PATCH endpoint's operation ID doesn't exactly
@@ -409,12 +410,13 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				if typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType); err != nil {
+				typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType)
+				if err != nil {
 					return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodPut, err)
-				} else {
-					for _, t := range typeTokens {
-						setPutOperationMapping(t)
-					}
+				}
+
+				for _, t := range typeTokens {
+					setPutOperationMapping(t)
 				}
 			} else {
 				resourceName := getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, o.OperationIDsHaveTypeSpecNamespace)
@@ -456,12 +458,13 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				resourceType := jsonReq.Schema.Value
 
 				if resourceType.Discriminator != nil {
-					if typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType); err != nil {
+					typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType)
+					if err != nil {
 						return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodDelete, err)
-					} else {
-						for _, t := range typeTokens {
-							setDeleteOperationMapping(t)
-						}
+					}
+
+					for _, t := range typeTokens {
+						setDeleteOperationMapping(t)
 					}
 				} else {
 					resourceName := getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
