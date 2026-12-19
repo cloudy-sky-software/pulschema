@@ -38,20 +38,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/response_object_type"
 
-  /v2/fakeResource/snapshot:
-    post:
-      operationId: create_fake_resource_snapshot
-      responses:
-        "200":
-          description: Create a snapshot
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  snapshot_id:
-                    type: string
-
   /v2/fakeResource/{parent_id}/action:
     parameters:
       - name: parent_id

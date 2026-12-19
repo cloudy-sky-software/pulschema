@@ -186,6 +186,8 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 		// in the crudMap.
 		currentPath := path
 		parentPath := getParentPath(currentPath)
+		parentPathItem := o.Doc.Paths.Find(parentPath)
+
 		module, err := getModuleFromPath(currentPath, o.UseParentResourceAsModule, o.ModuleNameOverrides)
 		if err != nil {
 			return nil, o.Doc, fmt.Errorf("generate module from path: %w", err)
@@ -344,37 +346,33 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 
 			resourceType := jsonReq.Schema.Value
 
-			if resourceType.Discriminator != nil || len(resourceType.OneOf) > 0 || len(resourceType.AnyOf) > 0 {
-				schemaNames := codegen.NewStringSet()
-				if resourceType.Discriminator != nil {
-					for _, ref := range resourceType.Discriminator.Mapping {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
+			if resourceType.Discriminator != nil {
+				typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType)
+				if err != nil {
+					return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodPatch, err)
 				}
 
-				if len(resourceType.OneOf) > 0 {
-					for _, ref := range resourceType.OneOf {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
-				}
-
-				if len(resourceType.AnyOf) > 0 {
-					for _, ref := range resourceType.AnyOf {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						schemaNames.Add(schemaName)
-					}
-				}
-
-				for _, n := range schemaNames.SortedValues() {
-					dResource := o.Doc.Components.Schemas[n]
-					resourceName := getResourceTitleFromRequestSchema(n, dResource)
-					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
-					setUpdateOperationMapping(typeToken)
+				for _, t := range typeTokens {
+					setUpdateOperationMapping(t)
 				}
 			} else {
-				resourceName := getResourceTitleFromOperationID(pathItem.Patch.OperationID, http.MethodPatch, o.OperationIDsHaveTypeSpecNamespace)
+				// Sometimes the PATCH endpoint's operation ID doesn't exactly
+				// line-up with the POST endpoint and so this ends up generating
+				// a new type token that doesn't have any other endpoints mapped
+				// to it. To avoid this, we try to use the parent path's operation
+				// ID as the source for the resource name.
+
+				// The parent path should only be used if the current path ends with
+				// a path param.
+				var resourceName string
+				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
+					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
+				}
+
+				if resourceName == "" {
+					resourceName = getResourceTitleFromOperationID(pathItem.Patch.OperationID, http.MethodPatch, o.OperationIDsHaveTypeSpecNamespace)
+				}
+
 				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setUpdateOperationMapping(typeToken)
@@ -412,15 +410,17 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 			resourceType := jsonReq.Schema.Value
 
 			if resourceType.Discriminator != nil {
-				for _, ref := range resourceType.Discriminator.Mapping {
-					schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-					dResource := o.Doc.Components.Schemas[schemaName]
-					resourceName := getResourceTitleFromRequestSchema(schemaName, dResource)
-					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
-					setPutOperationMapping(typeToken)
+				typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType)
+				if err != nil {
+					return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodPut, err)
+				}
+
+				for _, t := range typeTokens {
+					setPutOperationMapping(t)
 				}
 			} else {
 				resourceName := getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, o.OperationIDsHaveTypeSpecNamespace)
+				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setPutOperationMapping(typeToken)
 			}
@@ -458,12 +458,13 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				resourceType := jsonReq.Schema.Value
 
 				if resourceType.Discriminator != nil {
-					for _, ref := range resourceType.Discriminator.Mapping {
-						schemaName := strings.TrimPrefix(ref.Ref, componentsSchemaRefPrefix)
-						dResource := o.Doc.Components.Schemas[schemaName]
-						resourceName := getResourceTitleFromRequestSchema(schemaName, dResource)
-						typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
-						setDeleteOperationMapping(typeToken)
+					typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType)
+					if err != nil {
+						return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodDelete, err)
+					}
+
+					for _, t := range typeTokens {
+						setDeleteOperationMapping(t)
 					}
 				} else {
 					resourceName := getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
