@@ -8,8 +8,8 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/pkg/errors v0.9.1
 	github.com/pulumi/pulumi-dotnet/pulumi-language-dotnet/v3 v3.122.0
-	github.com/pulumi/pulumi/pkg/v3 v3.281.0
-	github.com/pulumi/pulumi/sdk/v3 v3.281.0
+	github.com/pulumi/pulumi/pkg/v3 v3.282.0
+	github.com/pulumi/pulumi/sdk/v3 v3.282.0
 	github.com/stretchr/testify v1.12.1
 )
 
@@ -58,7 +58,7 @@ require (
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/kevinburke/ssh_config v1.6.0 // indirect
-	github.com/klauspost/compress v1.20.2 // indirect
+	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mattn/go-localereader v0.0.1 // indirect
