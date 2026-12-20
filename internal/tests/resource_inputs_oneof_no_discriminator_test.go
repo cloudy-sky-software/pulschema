@@ -1,10 +1,12 @@
-package pkg
+package tests
 
 import (
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // TestResourceInputsWithOneOfNoDiscriminator tests if
@@ -14,7 +16,7 @@ import (
 func TestResourceInputsWithOneOfNoDiscriminator(t *testing.T) {
 	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "resource_inputs_oneof_no_discriminator_openapi.yml"))
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &testPulumiPkg,
 	}

@@ -1,19 +1,21 @@
-package pkg
+package tests
 
 import (
 	"fmt"
 	"path/filepath"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/stretchr/testify/assert"
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 func TestBug441(t *testing.T) {
 	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "bug_441_openapi.yml"))
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &testPulumiPkg,
 	}

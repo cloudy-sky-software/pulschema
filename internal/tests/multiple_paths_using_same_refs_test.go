@@ -1,10 +1,12 @@
-package pkg
+package tests
 
 import (
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // TestMultiplePathsUsingSameRef tests that a type used in an allOf
@@ -15,7 +17,7 @@ import (
 func TestMultiplePathsUsingSameRef(t *testing.T) {
 	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "multiple_paths_using_same_refs_openapi.yml"))
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &testPulumiPkg,
 	}

@@ -1,10 +1,12 @@
-package pkg
+package tests
 
 import (
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // TestDontOverrideResponseProp tests if object-type
@@ -13,7 +15,7 @@ import (
 func TestDontOverrideResponseProp(t *testing.T) {
 	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "dont_override_response_props_openapi.yml"))
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &testPulumiPkg,
 	}

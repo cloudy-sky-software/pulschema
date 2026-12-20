@@ -1,11 +1,13 @@
-package pkg
+package tests
 
 import (
 	"net/http"
 	"testing"
 
-	"github.com/cloudy-sky-software/pulschema/pkg/exclusions"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/cloudy-sky-software/pulschema/pkg"
+	"github.com/cloudy-sky-software/pulschema/pkg/exclusions"
 )
 
 const (
@@ -16,7 +18,7 @@ const (
 func TestExclusionIntegration(t *testing.T) {
 	// Test 1: Backward compatibility with ExcludedPaths
 	t.Run("BackwardCompatibility", func(t *testing.T) {
-		ctx := &OpenAPIContext{
+		ctx := &pkg.OpenAPIContext{
 			ExcludedPaths: []string{"/health", "/metrics"},
 		}
 
@@ -34,7 +36,7 @@ func TestExclusionIntegration(t *testing.T) {
 
 	// Test 2: New wildcard exclusions
 	t.Run("WildcardExclusions", func(t *testing.T) {
-		ctx := &OpenAPIContext{
+		ctx := &pkg.OpenAPIContext{
 			Exclusions: []exclusions.Exclusion{
 				{
 					PathPattern: "/internal/*",
@@ -54,7 +56,7 @@ func TestExclusionIntegration(t *testing.T) {
 
 	// Test 3: Method-specific exclusions
 	t.Run("MethodSpecificExclusions", func(t *testing.T) {
-		ctx := &OpenAPIContext{
+		ctx := &pkg.OpenAPIContext{
 			Exclusions: []exclusions.Exclusion{
 				{
 					Method:      http.MethodGet,
@@ -74,7 +76,7 @@ func TestExclusionIntegration(t *testing.T) {
 
 	// Test 4: Regex exclusions
 	t.Run("RegexExclusions", func(t *testing.T) {
-		ctx := &OpenAPIContext{
+		ctx := &pkg.OpenAPIContext{
 			Exclusions: []exclusions.Exclusion{
 				{
 					PathPattern: "^/api/v[0-9]+/test/.*",
@@ -94,7 +96,7 @@ func TestExclusionIntegration(t *testing.T) {
 
 	// Test 5: Mixed configuration
 	t.Run("MixedConfiguration", func(t *testing.T) {
-		ctx := &OpenAPIContext{
+		ctx := &pkg.OpenAPIContext{
 			ExcludedPaths: []string{"/health"},
 			Exclusions: []exclusions.Exclusion{
 				{
@@ -127,7 +129,7 @@ func TestExclusionIntegration(t *testing.T) {
 
 	// Test 6: Invalid configuration error handling
 	t.Run("InvalidConfiguration", func(t *testing.T) {
-		ctx := &OpenAPIContext{
+		ctx := &pkg.OpenAPIContext{
 			Exclusions: []exclusions.Exclusion{
 				{
 					PathPattern: "", // Empty pattern - should fail
@@ -142,7 +144,7 @@ func TestExclusionIntegration(t *testing.T) {
 
 	// Test 7: Complex real-world scenario
 	t.Run("RealWorldScenario", func(t *testing.T) {
-		ctx := &OpenAPIContext{
+		ctx := &pkg.OpenAPIContext{
 			Exclusions: []exclusions.Exclusion{
 				// Exclude all internal paths
 				{

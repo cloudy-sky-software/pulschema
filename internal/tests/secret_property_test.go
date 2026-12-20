@@ -1,10 +1,12 @@
-package pkg
+package tests
 
 import (
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // TestSecretProperty tests that properties with the `x-pulumi-secret` extension
@@ -12,7 +14,7 @@ import (
 func TestSecretProperty(t *testing.T) {
 	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "secret_property_openapi.yml"))
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &testPulumiPkg,
 	}

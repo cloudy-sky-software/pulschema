@@ -1,10 +1,12 @@
-package pkg
+package tests
 
 import (
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // TestPutCreateResourceWithPathParam tests creating a resource
@@ -12,7 +14,7 @@ import (
 func TestPutCreateResourceWithPathParam(t *testing.T) {
 	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "put_create_resource_with_path_param.yml"))
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &testPulumiPkg,
 	}

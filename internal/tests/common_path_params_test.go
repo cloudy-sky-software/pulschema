@@ -1,10 +1,12 @@
-package pkg
+package tests
 
 import (
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // TestCommonPathParams tests if path params that are
@@ -12,7 +14,7 @@ import (
 func TestCommonPathParams(t *testing.T) {
 	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "common_path_params_openapi.yml"))
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &testPulumiPkg,
 	}
