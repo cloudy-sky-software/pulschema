@@ -1,17 +1,20 @@
-package pkg
+package tests
 
 import (
 	"path/filepath"
 	"testing"
 
-	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/getkin/kin-openapi/openapi3"
+
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 func TestDefaultValues(t *testing.T) {
 	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "default_values.yml"))
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &testPulumiPkg,
 	}

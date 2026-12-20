@@ -1,4 +1,4 @@
-package pkg
+package tests
 
 import (
 	"path/filepath"
@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
+
+	pulschemaPkg "github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // typeSpecRefs returns every Pulumi type ref used by the given
@@ -84,7 +86,7 @@ func TestAllOfTypeNameCollision(t *testing.T) {
 	pkg.Resources = map[string]pschema.ResourceSpec{}
 	pkg.Functions = map[string]pschema.FunctionSpec{}
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pulschemaPkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &pkg,
 	}

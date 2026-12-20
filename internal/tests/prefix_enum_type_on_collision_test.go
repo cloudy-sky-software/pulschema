@@ -1,10 +1,12 @@
-package pkg
+package tests
 
 import (
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // TestGenEnumType tests that schemas that have conflicting
@@ -14,7 +16,7 @@ import (
 func TestGenEnumType(t *testing.T) {
 	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "prefix_enum_type_on_collision_openapi.yml"))
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &testPulumiPkg,
 	}

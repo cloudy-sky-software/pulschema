@@ -1,10 +1,12 @@
-package pkg
+package tests
 
 import (
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // TestSimplePropertyRef tests if schema references to
@@ -13,7 +15,7 @@ import (
 func TestSimplePropertyRef(t *testing.T) {
 	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "simple_property_ref_openapi.yml"))
 
-	openAPICtx := &OpenAPIContext{
+	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
 		Pkg: &testPulumiPkg,
 	}
