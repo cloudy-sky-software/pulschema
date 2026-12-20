@@ -1,0 +1,44 @@
+openapi: 3.1.0
+info:
+  title: Fake API
+  version: "2.0"
+servers:
+  - url: https://api.fake.com
+    description: production
+
+components:
+  schemas:
+    an_int_prop:
+      type: integer
+      default: 9223372036854776000
+    request_object_type:
+      type: object
+      properties:
+        integer_prop:
+          $ref: "#/components/schemas/an_int_prop"
+        bool_prop:
+          type: boolean
+          default: true
+    response_object_type:
+      type: object
+      properties:
+        another_integer_prop:
+          type: integer
+          default: 2
+
+paths:
+  /v2/fakeResource:
+    post:
+      operationId: create_fake_resource
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/request_object_type"
+      responses:
+        "200":
+          description: The response will be a JSON object with a key called `action`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/response_object_type"

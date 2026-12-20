@@ -1194,7 +1194,7 @@ func (ctx *resourceContext) genPropertySpec(propName string, p openapi3.SchemaRe
 
 	if p.Value.Default != nil && !p.Value.Type.Is(openapi3.TypeArray) {
 		// Pulumi only supports int32's at the time of this writing.
-		if v, ok := p.Value.Default.(int64); ok && v <= math.MaxInt32 {
+		if v, ok := p.Value.Default.(float64); ok && v <= math.MaxInt32 {
 			propertySpec.Default = p.Value.Default
 		} else if !ok {
 			propertySpec.Default = p.Value.Default
@@ -1531,7 +1531,7 @@ func (ctx *resourceContext) genProperties(parentName string, typeSchema openapi3
 		// very helpful anyway for arrays.
 		if value.Value.Default != nil && !value.Value.Type.Is(openapi3.TypeArray) {
 			// Pulumi only supports int32's at the time of this writing.
-			if v, ok := value.Value.Default.(int64); ok && v <= math.MaxInt32 {
+			if v, ok := value.Value.Default.(float64); ok && v <= math.MaxInt32 {
 				propertySpec.Default = value.Value.Default
 			} else if !ok {
 				propertySpec.Default = value.Value.Default
