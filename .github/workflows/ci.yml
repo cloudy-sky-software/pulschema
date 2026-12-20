@@ -26,7 +26,7 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@8920f7a763476de3e0dc3d8e548641f1607aba91
+        uses: golangci/golangci-lint-action@cc093231b8ee9ab1ca0dcfd8cd421bed99bc4d2d
         with:
           # Use a commit hash from https://github.com/golangci/golangci-lint/commits/main.
           version: v2.16.0
