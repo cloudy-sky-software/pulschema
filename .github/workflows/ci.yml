@@ -8,7 +8,7 @@ on:
       - main
 
 env:
-  GO_VERSION: 1.26.x
+  GO_VERSION: 1.27.x
 
 jobs:
   lint-and-test:
@@ -26,7 +26,7 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@36fe29c8f9dc696b104db0f7d49d1a87d2bbcd5b
+        uses: golangci/golangci-lint-action@8920f7a763476de3e0dc3d8e548641f1607aba91
         with:
           # Use a commit hash from https://github.com/golangci/golangci-lint/commits/main.
           version: v2.16.0
