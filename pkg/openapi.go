@@ -1153,6 +1153,7 @@ func (o *OpenAPIContext) gatherResourceProperties(resourceName string, requestBo
 			}
 
 			if newlyAddedTypes.Has(t.Ref) {
+				glog.V(4).Infof("Deleting synthetic type %s generated from allOf definition for %s", refTypeTok, parentName)
 				pkgCtx.visitedTypes.Delete(refTypeTok)
 				delete(pkgCtx.pkg.Types, refTypeTok)
 			}
@@ -1609,6 +1610,7 @@ func (ctx *resourceContext) genPropertiesFromAllOf(parentName string, allOf open
 		// Only delete type refs newly added from this
 		// allOf definition.
 		if newlyAddedTypes.Has(t.Ref) {
+			glog.V(4).Infof("Deleting synthetic type %s generated from allOf definition for %s", refTypeTok, parentName)
 			ctx.visitedTypes.Delete(refTypeTok)
 			delete(ctx.pkg.Types, refTypeTok)
 		}

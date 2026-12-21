@@ -125,3 +125,7 @@ func mustReadTestOpenAPIDoc(t *testing.T, path string) {
 
 	testOpenAPIDoc = doc
 }
+
+func getTypeToken(mod, resource string) string {
+	return fmt.Sprintf("%s:%s:%s", packageName, mod, resource)
+}

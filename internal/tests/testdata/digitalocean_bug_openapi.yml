@@ -1,0 +1,111 @@
+openapi: 3.1.0
+info:
+  title: Fake API
+  version: "2.0"
+servers:
+  - url: https://api.fake.com
+    description: production
+
+components:
+  schemas:
+    suppressed_resource:
+      properties:
+        id:
+          description: Unique identifier for the suppressed resource.
+          example: 760e09ef-dc84-11e8-981e-3cfdfeaae000
+          title: id
+          type: string
+        resource_id:
+          description: Unique identifier for the resource suppressed.
+          example: "123"
+          title: resource_id
+          type: string
+        resource_type:
+          description: Resource type for the resource suppressed.
+          example: Droplet
+          title: resource_type
+          type: string
+        rule_name:
+          description: Human-readable rule name for the suppressed rule.
+          example: Droplet Backups Not Enabled
+          title: rule_name
+          type: string
+        rule_uuid:
+          description: Unique identifier for the suppressed rule.
+          example: 460e09ef-dc84-11e8-981e-3cfdfeaae000
+          title: rule_uuid
+          type: string
+      type: object
+
+    suppressed_resource_root:
+      type: object
+      properties:
+        links:
+          type: object
+          properties:
+            pages:
+              type: object
+              properties:
+                first:
+                  example: https://api.digitalocean.com/v2/security/settings/suppressions?page=1
+                  type: string
+                last:
+                  example: https://api.digitalocean.com/v2/security/settings/suppressions?page=3
+                  type: string
+                next:
+                  example: https://api.digitalocean.com/v2/security/settings/suppressions?page=2
+                  type: string
+                prev:
+                  example: https://api.digitalocean.com/v2/security/settings/suppressions?page=1
+                  type: string
+
+        meta:
+          properties:
+            page:
+              example: 1
+              type: integer
+            pages:
+              example: 3
+              type: integer
+            total:
+              example: 25
+              type: integer
+          type: object
+
+        resources:
+          items:
+            $ref: "#/components/schemas/suppressed_resource"
+          type: array
+
+  responses:
+    suppressed_resources:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/suppressed_resource_root"
+      description: The response will be a JSON object containing suppressed resources.
+
+paths:
+  /v2/security/settings/suppressions:
+    post:
+      description: To suppress scan findings
+      operationId: security_create_suppression
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                resources:
+                  description: The URNs of resources to suppress for the rule.
+                  example:
+                    - do:droplet:fe3a2fd7-903d-46e6-ada3-3e4f285fb89d
+                  items:
+                    type: string
+                  type: array
+                rule_uuid:
+                  description: The rule UUID to suppress for the listed resources.
+                  type: string
+              type: object
+      responses:
+        "201":
+          $ref: "#/components/responses/suppressed_resources"
