@@ -1153,7 +1153,7 @@ func (o *OpenAPIContext) gatherResourceProperties(resourceName string, requestBo
 			}
 
 			if newlyAddedTypes.Has(t.Ref) {
-				glog.V(4).Infof("Deleting synthetic type %s generated from allOf definition for %s", refTypeTok, parentName)
+				glog.V(4).Infof("Deleting synthetic type %s generated from allOf definition for request body %s", refTypeTok, parentName)
 				pkgCtx.visitedTypes.Delete(refTypeTok)
 				delete(pkgCtx.pkg.Types, refTypeTok)
 			}
@@ -1308,6 +1308,12 @@ func (ctx *resourceContext) propertyTypeSpec(parentName string, propSchema opena
 		if err != nil {
 			return nil, false, err
 		}
+
+		// Add the generated type to visited types,
+		// so that other properties that use the
+		// same type in an allOf definition,
+		// don't delete it.
+		ctx.visitedTypes.Add(tok)
 
 		ctx.pkg.Types[tok] = pschema.ComplexTypeSpec{
 			ObjectTypeSpec: pschema.ObjectTypeSpec{
