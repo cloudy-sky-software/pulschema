@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestDigitalOceanBug(t *testing.T) {
-	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "digitalocean_bug_openapi.yml"))
+func TestInlinePropertiesCollisionWithAllOf(t *testing.T) {
+	mustReadTestOpenAPIDoc(t, filepath.Join("testdata", "inline_properties_openapi.yml"))
 
 	openAPICtx := &pkg.OpenAPIContext{
 		Doc: *testOpenAPIDoc,
@@ -28,6 +28,10 @@ func TestDigitalOceanBug(t *testing.T) {
 	r := testPulumiPkg.Resources[getTypeToken("security/v2", "SecuritySuppression")]
 	require.NotNil(t, r)
 
+	// The `MetaProperties` type is created from the inline properties that `SecuritySuppression`
+	// resource uses and must exist in the `types` list even though `scans` uses a ref
+	// to another meta properties. The `listSecurityScans` invoke function and the
+	// `SecuritySuppression` resource are in the same module `security/v2`.
 	expectedRefTypeToken := getTypeToken("security/v2", "MetaProperties")
 	assert.Equal(t, fmt.Sprintf("#/types/%s", expectedRefTypeToken), r.Properties["meta"].Ref)
 
