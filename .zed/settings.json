@@ -1,0 +1,15 @@
+{
+    "lsp": {
+        "yaml-language-server": {
+            "settings": {
+                "yaml": {
+                    "schemas": {
+                        "https://www.schemastore.org/openapi-3.X.json": [
+                            "**/testdata/*.yml"
+                        ]
+                    }
+                }
+            }
+        }
+    }
+}

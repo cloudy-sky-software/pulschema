@@ -1,0 +1,206 @@
+# This OpenAPI spec simulates endpoint paths that have a
+# schemas in some endpoint paths defined inline and
+# in some as external refs.
+#
+# In this document, the `meta` property in `suppressed_resource_root`
+# has inline properties, whereas the `responses/scans` response schema
+# uses a ref to the `meta` schema type under `components/schemas`.
+
+openapi: 3.1.0
+info:
+  title: Fake API
+  version: "2.0"
+servers:
+  - url: https://api.fake.com
+    description: production
+
+components:
+  schemas:
+    meta_properties:
+      description: Information about the response itself.
+      properties:
+        total:
+          description: Number of objects returned by the request.
+          example: 1
+          type: integer
+      type: object
+
+    meta:
+      properties:
+        meta:
+          allOf:
+            - $ref: "#/components/schemas/meta_properties"
+            - required:
+                - total
+      required:
+        - meta
+      type: object
+
+    page_links:
+      properties:
+        pages:
+          properties:
+            first:
+              type: string
+            last:
+              type: string
+            next:
+              type: string
+            prev:
+              type: string
+      type: object
+
+    pages_pagination:
+      properties:
+        links:
+          $ref: "#/components/schemas/page_links"
+      type: object
+
+    suppressed_resource:
+      properties:
+        id:
+          description: Unique identifier for the suppressed resource.
+          example: 760e09ef-dc84-11e8-981e-3cfdfeaae000
+          title: id
+          type: string
+        resource_id:
+          description: Unique identifier for the resource suppressed.
+          example: "123"
+          title: resource_id
+          type: string
+        resource_type:
+          description: Resource type for the resource suppressed.
+          example: Droplet
+          title: resource_type
+          type: string
+        rule_name:
+          description: Human-readable rule name for the suppressed rule.
+          example: Droplet Backups Not Enabled
+          title: rule_name
+          type: string
+        rule_uuid:
+          description: Unique identifier for the suppressed rule.
+          example: 460e09ef-dc84-11e8-981e-3cfdfeaae000
+          title: rule_uuid
+          type: string
+      type: object
+
+    scan:
+      type: object
+      properties:
+        created_at:
+          description: When scan was created.
+          example: "2025-12-04T00:00:00Z"
+          format: date-time
+          title: created_at
+          type: string
+        id:
+          description: The unique identifier for the scan.
+          example: 760e09ef-dc84-11e8-981e-3cfdfeaae000
+          title: id
+          type: string
+        status:
+          description: The status of the scan.
+          enum:
+            - IN_PROGRESS
+            - COMPLETED
+            - FAILED
+            - CSPM_NOT_ENABLED
+            - SCAN_NOT_RUN
+          example: COMPLETED
+          title: status
+          type: string
+
+    suppressed_resource_root:
+      type: object
+      properties:
+        links:
+          type: object
+          properties:
+            pages:
+              type: object
+              properties:
+                first:
+                  example: https://api.digitalocean.com/v2/security/settings/suppressions?page=1
+                  type: string
+                last:
+                  example: https://api.digitalocean.com/v2/security/settings/suppressions?page=3
+                  type: string
+                next:
+                  example: https://api.digitalocean.com/v2/security/settings/suppressions?page=2
+                  type: string
+                prev:
+                  example: https://api.digitalocean.com/v2/security/settings/suppressions?page=1
+                  type: string
+        meta:
+          properties:
+            page:
+              example: 1
+              type: integer
+            pages:
+              example: 3
+              type: integer
+            total:
+              example: 25
+              type: integer
+          type: object
+        resources:
+          items:
+            $ref: "#/components/schemas/suppressed_resource"
+          type: array
+
+  responses:
+    scans:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - properties:
+                  scans:
+                    items:
+                      $ref: "#/components/schemas/scan"
+                    type: array
+                type: object
+              - $ref: "#/components/schemas/pages_pagination"
+              - $ref: "#/components/schemas/meta"
+      description: The response will be a JSON object with a key called `scans`.
+
+    suppressed_resources:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/suppressed_resource_root"
+      description: The response will be a JSON object containing suppressed resources.
+
+paths:
+  /v2/security/settings/suppressions:
+    post:
+      description: To suppress scan findings
+      operationId: security_create_suppression
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                resources:
+                  description: The URNs of resources to suppress for the rule.
+                  example:
+                    - do:droplet:fe3a2fd7-903d-46e6-ada3-3e4f285fb89d
+                  items:
+                    type: string
+                  type: array
+                rule_uuid:
+                  description: The rule UUID to suppress for the listed resources.
+                  type: string
+              type: object
+      responses:
+        "201":
+          $ref: "#/components/responses/suppressed_resources"
+
+  /v2/security/scans:
+    get:
+      description: To list all CSPM scans, send a GET request to `/v2/security/scans`.
+      operationId: security_list_scans
+      responses:
+        "200":
+          $ref: "#/components/responses/scans"
