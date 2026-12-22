@@ -390,12 +390,12 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 
 			glog.V(3).Infof("PUT: Parent path for %s is %s\n", currentPath, parentPath)
 
-			jsonReq := pathItem.Put.RequestBody.Value.Content.Get(jsonMimeType)
-			if jsonReq == nil {
-				contract.Failf("Path %s does not support %s media type", currentPath, jsonMimeType)
-			}
-			if jsonReq.Schema.Value == nil {
-				contract.Failf("Path %s has no schema definition for Put method", currentPath)
+			var jsonReq *openapi3.MediaType
+			if pathItem.Put.RequestBody != nil {
+				jsonReq = pathItem.Put.RequestBody.Value.Content.Get(jsonMimeType)
+				if jsonReq == nil {
+					contract.Failf("Path %s does not support %s media type", currentPath, jsonMimeType)
+				}
 			}
 
 			setPutOperationMapping := func(tok string) {
@@ -408,9 +408,14 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				}
 			}
 
-			resourceType := jsonReq.Schema.Value
+			var resourceType *openapi3.Schema
+			if jsonReq != nil && jsonReq.Schema.Value != nil {
+				resourceType = jsonReq.Schema.Value
+			} else if jsonReq != nil {
+				contract.Failf("Path %s has no schema definition for Put method but has a json media type", currentPath)
+			}
 
-			if resourceType.Discriminator != nil {
+			if resourceType != nil && resourceType.Discriminator != nil {
 				typeTokens, err := o.getTypeTokensFromTypeUnions(module, *resourceType)
 				if err != nil {
 					return nil, o.Doc, fmt.Errorf("processing discriminator (path: %s; method: %s): %w", currentPath, http.MethodPut, err)
