@@ -18,6 +18,7 @@ import (
 const (
 	packageName       = "fake-package"
 	providerNamespace = "Provider"
+	languageCSharp    = "csharp"
 )
 
 var testOpenAPIDocBytes []byte
@@ -57,7 +58,7 @@ var testPulumiPkg = pschema.PackageSpec{
 				Description: "The API key",
 				TypeSpec:    pschema.TypeSpec{Type: openapi3.TypeString},
 				Language: map[string]pschema.RawMessage{
-					"languageCSharp": rawMessage(map[string]interface{}{
+					languageCSharp: rawMessage(map[string]interface{}{
 						"propertyName": "ApiKey",
 					}),
 				},
@@ -81,7 +82,7 @@ var testPulumiPkg = pschema.PackageSpec{
 				Description: "The FakeCloud API key.",
 				TypeSpec:    pschema.TypeSpec{Type: openapi3.TypeString},
 				Language: map[string]pschema.RawMessage{
-					"languageCSharp": rawMessage(map[string]interface{}{
+					languageCSharp: rawMessage(map[string]interface{}{
 						"propertyName": "ApiKey",
 					}),
 				},
