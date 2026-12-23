@@ -1331,6 +1331,10 @@ func (ctx *resourceContext) propertyTypeSpec(parentName string, propSchema opena
 	if len(propSchema.Value.OneOf) > 0 {
 		var types []pschema.TypeSpec
 		for _, schemaRef := range propSchema.Value.OneOf {
+			if schemaRef.Value.Type.Is(openapi3.TypeNull) {
+				continue
+			}
+
 			typ, _, err := ctx.propertyTypeSpec(parentName, *schemaRef)
 			if err != nil {
 				return nil, false, err
@@ -1431,13 +1435,21 @@ func (ctx *resourceContext) propertyTypeSpec(parentName string, propSchema opena
 		return &pschema.TypeSpec{Type: openapi3.TypeBoolean}, false, nil
 	case valType.Includes(openapi3.TypeNumber):
 		return &pschema.TypeSpec{Type: openapi3.TypeNumber}, false, nil
-	case valType.Is(openapi3.TypeObject):
+	case valType.Includes(openapi3.TypeObject):
 		return &pschema.TypeSpec{Ref: pulumiAnyType}, false, nil
-	case valType.Is(openapi3.TypeArray):
-		elementType, _, err := ctx.propertyTypeSpec(parentName+"Item", *propSchema.Value.Items)
-		if err != nil {
-			return nil, false, errors.Wrapf(err, "generating array item type (parentName: %s)", parentName)
+	case valType.Includes(openapi3.TypeArray):
+		var elementType *pschema.TypeSpec
+		if propSchema.Value.Items != nil {
+			var err error
+			elementType, _, err = ctx.propertyTypeSpec(parentName+"Item", *propSchema.Value.Items)
+			if err != nil {
+				return nil, false, errors.Wrapf(err, "generating array item type (parentName: %s)", parentName)
+			}
+		} else {
+			glog.V(3).Infof("Array item type not specified for %s. Falling back to string items.", parentName)
+			elementType = &pschema.TypeSpec{Type: openapi3.TypeString}
 		}
+
 		return &pschema.TypeSpec{
 			Type:  openapi3.TypeArray,
 			Items: elementType,
