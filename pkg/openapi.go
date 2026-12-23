@@ -1335,16 +1335,26 @@ func (ctx *resourceContext) propertyTypeSpec(parentName string, propSchema opena
 	// Union types.
 	if len(propSchema.Value.OneOf) > 0 {
 		var types []pschema.TypeSpec
+		var newlyAdded bool
 		for _, schemaRef := range propSchema.Value.OneOf {
 			if schemaRef.Value.Type.Is(openapi3.TypeNull) {
 				continue
 			}
 
-			typ, _, err := ctx.propertyTypeSpec(parentName, *schemaRef)
+			typ, added, err := ctx.propertyTypeSpec(parentName, *schemaRef)
 			if err != nil {
 				return nil, false, err
 			}
 			types = append(types, *typ)
+			newlyAdded = added
+		}
+
+		// Pulumi unions require at least two alternatives after removing null.
+		switch len(types) {
+		case 0:
+			return nil, false, errors.Errorf("oneOf for %s has no non-null alternatives", parentName)
+		case 1:
+			return &types[0], newlyAdded, nil
 		}
 
 		var discriminator *pschema.DiscriminatorSpec

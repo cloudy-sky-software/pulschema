@@ -1,0 +1,55 @@
+openapi: 3.1.0
+info:
+  title: Nullable volume API
+  version: "2.0"
+servers:
+  - url: https://api.example.com
+components:
+  schemas:
+    Volume:
+      type: object
+      properties:
+        name:
+          type: string
+    CreateServer:
+      type: object
+      properties:
+        new_volume:
+          oneOf:
+            - $ref: "#/components/schemas/Volume"
+            - type: "null"
+        backup_volume:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Volume"
+        storage:
+          oneOf:
+            - allOf:
+                - $ref: "#/components/schemas/Volume"
+            - type: "null"
+        source:
+          oneOf:
+            - type: string
+            - type: "null"
+            - $ref: "#/components/schemas/Volume"
+    Server:
+      type: object
+      properties:
+        id:
+          type: string
+paths:
+  /v2/servers:
+    post:
+      operationId: create_server
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateServer"
+      responses:
+        "200":
+          description: Created server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Server"
