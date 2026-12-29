@@ -9,14 +9,12 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/golang/glog"
-
 	"github.com/pkg/errors"
 
 	"github.com/pulumi/pulumi/pkg/v3/codegen"
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
-	"github.com/cloudy-sky-software/pulschema/internal/reports"
+	"github.com/cloudy-sky-software/pulschema/internal/diagnostics"
 )
 
 const (
@@ -91,7 +89,7 @@ func mergeParameters(common, op openapi3.Parameters) openapi3.Parameters {
 // params are required.
 func (o *OpenAPIContext) genQueryParamsType(module, typeName string, params openapi3.Parameters) (*pschema.TypeSpec, bool, error) {
 	ctx := &resourceContext{
-		report:            o.Report,
+		diagnostics:       o.diagnostics,
 		mod:               module,
 		pkg:               o.Pkg,
 		resourceName:      typeName,
@@ -148,10 +146,9 @@ func (o *OpenAPIContext) genQueryParamsType(module, typeName string, params open
 	}
 
 	if _, ok := properties[AdditionalQueryParamsPropName]; ok {
-		const message = "Query params type %s has a query param called %s. " +
-			"Arbitrary query params cannot be specified for this endpoint."
-		glog.Warningf(message, typeName, AdditionalQueryParamsPropName)
-		reports.Note(o.Report, "queryCollision", message, typeName, AdditionalQueryParamsPropName)
+		o.diagnostics.Emitf(diagnostics.Warning, "queryCollision",
+			"Query params type %s has a query param called %s. "+
+				"Arbitrary query params cannot be specified for this endpoint.", typeName, AdditionalQueryParamsPropName)
 	} else {
 		properties[AdditionalQueryParamsPropName] = pschema.PropertySpec{
 			Description: "Additional query params to send with the request that are not defined in the API spec.",
@@ -197,15 +194,13 @@ func (o *OpenAPIContext) addQueryParamsToResources() error {
 		}
 
 		if _, ok := resourceSpec.InputProperties[QueryParamsPropName]; ok {
-			const message = "Resource %s already has an input property called %s. Skipping query params for it."
-			glog.Warningf(message, tok, QueryParamsPropName)
-			reports.Note(o.Report, "queryCollision", message, tok, QueryParamsPropName)
+			o.diagnostics.Emitf(diagnostics.Warning, "queryCollision",
+				"Resource %s already has an input property called %s. Skipping query params for it.", tok, QueryParamsPropName)
 			continue
 		}
 		if _, ok := resourceSpec.Properties[QueryParamsPropName]; ok {
-			const message = "Resource %s already has an output property called %s. Skipping query params for it."
-			glog.Warningf(message, tok, QueryParamsPropName)
-			reports.Note(o.Report, "queryCollision", message, tok, QueryParamsPropName)
+			o.diagnostics.Emitf(diagnostics.Warning, "queryCollision",
+				"Resource %s already has an output property called %s. Skipping query params for it.", tok, QueryParamsPropName)
 			continue
 		}
 

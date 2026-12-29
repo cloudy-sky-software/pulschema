@@ -179,3 +179,25 @@ func TestProviderReportFiles(t *testing.T) {
 	_, _, err = ctx.GatherResourcesFromAPI(map[string]string{})
 	require.ErrorContains(t, err, "writing conversion report")
 }
+
+func TestReportSinkResetsBetweenConversions(t *testing.T) {
+	ctx := pkg.OpenAPIContext{ReportOutputDir: t.TempDir(), ProcessMutationOnlyResourcesAsInvokes: new(true)}
+	for i := 0; i < 2; i++ {
+		doc, err := openapi3.NewLoader().LoadFromFile("../../pkg/testdata/action_invokes.yml")
+		require.NoError(t, err)
+		// Include a report-only note alongside the action logs.
+		doc.Paths.Value("/v2/simpleResource").Get.Responses = openapi3.NewResponses()
+		ctx.Doc = *doc
+		ctx.Pkg = &pschema.PackageSpec{
+			Name: "sample", Resources: map[string]pschema.ResourceSpec{},
+			Functions: map[string]pschema.FunctionSpec{}, Types: map[string]pschema.ComplexTypeSpec{},
+		}
+		_, _, err = ctx.GatherResourcesFromAPI(map[string]string{})
+		require.NoError(t, err)
+		counts := map[string]int{}
+		for _, d := range ctx.Report.Diagnostics {
+			counts[d.Code]++
+		}
+		require.Equal(t, map[string]int{"actionInvoke": 3, "emptyResponse": 1}, counts)
+	}
+}
