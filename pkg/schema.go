@@ -14,6 +14,7 @@ import (
 	"github.com/pulumi/pulumi/sdk/v3/go/common/util/contract"
 
 	"github.com/cloudy-sky-software/pulschema/internal/diagnostics"
+	"github.com/cloudy-sky-software/pulschema/internal/reports"
 )
 
 // CRUDOperationsMap identifies the endpoints to perform
@@ -56,6 +57,7 @@ type ProviderMetadata struct {
 }
 
 type resourceContext struct {
+	origins           *reports.Origins
 	diagnostics       diagnostics.Engine
 	mod               string
 	pkg               *pschema.PackageSpec

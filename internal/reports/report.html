@@ -5,97 +5,201 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Package}} · Conversion report</title>
 <style>
-body{background:#f4f7fb;color:#152942;font:15px/1.55 system-ui,sans-serif;max-width:1420px;margin:3vw auto;padding:0 3vw;overflow-wrap:anywhere}
-h1{font-size:clamp(22px,3vw,36px);margin:.2em 0}h2{font-size:18px}header{color:#116d66;font-weight:700;letter-spacing:.13em;font-size:13px}
-section,details{background:white;border:1px solid #d7e1ec;border-radius:12px;margin:12px 0;padding:16px 20px}
-input,button{background:white;border:1px solid #97abc1;padding:9px;border-radius:6px;color:inherit;font:inherit}input{width:min(40vw,400px)}button,summary{cursor:pointer}button:disabled{color:#8591a2;cursor:default}
-small{font-size:14px;color:#4b6077}strong{color:#116d66}code{font-size:14px}summary{font-weight:600}table{width:100%;table-layout:fixed;text-align:left;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #e0e8f0;vertical-align:top}th{color:#48627d;font-size:13px}th:first-child{width:29%}td div+div{margin-top:10px}#chart{min-width:900px}.scroll{overflow:auto}.error{color:#982837}
+:root{color-scheme:light;--ink:#182c41;--line:#d9e2ea;--sub:#50667b;--teal:#087668;--purple:#7050ad}
+*{box-sizing:border-box}body{margin:0;background:#f4f7f9;color:var(--ink);font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+main{margin:auto;max-width:1450px;padding:32px 4vw}header,.bar,nav,.legend,.controls,.columns{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.bar,.columns{justify-content:space-between}header{margin-bottom:22px}.kicker,.columns,th{text-transform:uppercase;letter-spacing:.095em;font-weight:700;font-size:12px;color:var(--sub)}.kicker{color:var(--teal)}
+h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-.04em}h2{font-size:19px;letter-spacing:-.02em}small,.hint,#count,#typeCount{font-size:14px;color:var(--sub)}
+button,select,input{background:white;color:inherit;border:1px solid #b9c8d5;border-radius:7px;padding:8px 12px;font:inherit;max-width:100%}input{width:min(360px,100%)}button,summary,select{cursor:pointer}button:hover:enabled{border-color:var(--teal);color:var(--teal)}button:disabled{opacity:.45;cursor:default}
+nav{border-bottom:1px solid #cbd6df;gap:24px;margin-bottom:20px}nav button{background:none;border-radius:0;border:0;border-bottom:3px solid transparent;padding:10px 0;font-weight:650;color:var(--sub)}nav button[aria-pressed=true]{border-color:var(--teal);color:var(--teal)}
+section,details,.error{margin:16px 0;padding:20px 24px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 3px #10284405}summary{font-weight:650}details p{margin-top:8px}.error{color:#963333}
+.legend,.badge{font-size:13px;font-weight:600}.badge{display:inline-block;border-radius:5px;background:#edf2f6;color:var(--sub);padding:2px 7px;margin-right:6px}.resource,.component,.GET{color:var(--teal);background:#def6ed}.invoke,.inline,.PATCH{color:var(--purple);background:#f0eafa}.multiple,.unknown,.PUT{color:#8b5006;background:#fff0d7}.DELETE{color:#ab324f;background:#fee8ec}.POST{color:#2361a6;background:#e4efff}
+.scroll{overflow:auto}.canvas{min-width:850px}.columns{padding:20px 0 6px;border-bottom:1px solid var(--line);margin-bottom:6px}.columns span:first-child{width:35%;text-align:right}.columns span:last-child{width:38%}#chart{width:100%}
+table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;min-width:750px}td,th{padding:13px 8px;vertical-align:top;border-bottom:1px solid var(--line)}th:first-child{width:31%}th:last-child{width:25%}tr:last-child td{border:0}tbody tr:hover{background:#f7fafc}code{font:13px/1.55 ui-monospace,Consolas,monospace}.source+.source{margin-top:9px}.source code{display:block;margin-top:4px}.consumer{padding:2px 0;color:var(--teal);border:0;background:none;text-align:left;font:13px/1.5 ui-monospace,monospace;display:block;overflow-wrap:anywhere}.consumer:hover{text-decoration:underline}#typePanel .hint{margin:5px 0 16px}.empty{padding-top:12px;color:var(--sub)}[hidden]{display:none!important}
+@media(max-width:720px){main{padding:18px 12px}section{padding:14px}input{width:100%}.controls{width:100%}.bar{gap:10px}nav{margin-bottom:12px}}
+.log{max-height:390px;overflow:auto;margin:12px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.log li{padding:9px 6px;display:grid;grid-template-columns:104px 155px 1fr;align-items:baseline;gap:8px;border-bottom:1px solid var(--line)}
+.log li[data-level="warning"]{background:#fffbf0}.log .badge{text-transform:uppercase;letter-spacing:.04em;font-size:11px;justify-self:start}
+.log .warning{background:#ffebba;color:#854907}.log .info{color:var(--teal);background:#def6ed}.log .note{color:var(--purple);background:#f0eafa}
+.log .message{white-space:pre-wrap}.log code:first-of-type{color:var(--sub)}.logTools{margin-top:14px}
+@media(max-width:720px){.log li{grid-template-columns:92px 1fr}.log .message{grid-column:1/-1}}
 </style></head>
-<body><header>PULSCHEMA / CONVERSION</header><h1>{{.Package}}</h1>
-{{range .Errors}}<section class="error">{{.}}</section>{{end}}
-{{if .Diagnostics}}<details><summary>Diagnostics ({{len .Diagnostics}})</summary>{{range .Diagnostics}}<p><code>{{.Code}}</code> · {{.Message}}</p>{{end}}</details>{{end}}
-{{if .Operations}}
-<label>Filter <input id="filter" type="search" placeholder="Endpoint, operation, status or token"></label>
-<button id="prev">Previous</button> <button id="next">Next</button> <small id="count" aria-live="polite"></small>
-<section><h2>Endpoints → resources &amp; invokes → types</h2>
-<small>One unit per endpoint–output mapping, divided among its referenced types. Shared outputs repeat for each endpoint. Hover to trace a flow. Select a node to filter.</small>
-<p id="fallback">Chart unavailable. See the complete mappings below.</p><div class="scroll"><div id="chart"></div></div></section>
-<section><table><thead><tr><th>Endpoint</th><th>Schema output</th><th>Referenced types</th></tr></thead><tbody>
-{{range .Operations}}<tr><td><code>{{.Method}} {{.Path}}</code><br><small>{{.OperationID}}</small></td><td>{{range .Outputs}}<div><strong>{{.Kind}}</strong> <code>{{.Token}}</code></div>{{else}}{{.Status}} · {{.Reason}}{{end}}</td><td>{{range .Outputs}}<div><small>{{.Token}}</small>{{range .Types}}<br><code>{{.}}</code>{{else}} —{{end}}</div>{{end}}</td></tr>{{end}}
-</tbody></table></section>
+<body><main>
+<header><div><div class="kicker">Pulschema &nbsp; / &nbsp; Conversion report</div><h1>{{.Package}}</h1></div><div id="stats" class="hint"></div></header>
+{{range .Errors}}<p class="error">{{.}}</p>{{end}}
+{{if .Diagnostics}}
+<details id="diagnostics"><summary>Diagnostics ({{len .Diagnostics}})</summary>
+<div class="bar logTools" hidden id="logTools">
+  <div class="controls"><input id="logQuery" type="search" aria-label="Search diagnostics" placeholder="Search code or message">
+    <select id="logLevel" aria-label="Diagnostic level"><option value="">All levels</option><option value="warning">Warning</option><option value="info">Info</option><option value="debug">Debug</option><option value="note">Note</option></select>
+  </div><span class="hint" id="logCount" aria-live="polite"></span>
+</div>
+<p class="hint">All generator events in order, including verbose logs and unmapped operations.</p>
+<ol class="log" tabindex="0" aria-label="Generator events">
+{{range .Diagnostics}}<li data-level="{{.Level}}"><span class="badge {{.Level}}">{{.Level}}{{if .Verbosity}} · V{{.Verbosity}}{{end}}</span><code>{{.Code}}</code><code class="message">{{.Message}}</code></li>{{end}}
+</ol>
+</details>
+{{end}}
+{{if or .Operations .Types}}
+<nav aria-label="Report views"><button id="mapTab" aria-controls="mapPanel" aria-pressed="true">Mappings</button><button id="typeTab" aria-controls="typePanel" aria-pressed="false">Types · {{len .Types}}</button></nav>
+<div id="mapPanel">
+<div class="bar"><div class="controls"><input id="filter" type="search" aria-label="Search mappings" placeholder="Search output, path, method or operation ID"><select id="kind" aria-label="Output kind"><option value="">All outputs</option><option value="resource">Resources</option><option value="invoke">Invokes</option><option value="unmapped">Unmapped</option></select><button id="clear">Reset</button></div><div class="controls"><span id="count" aria-live="polite"></span><button id="prev">Previous</button><button id="next">Next</button></div></div>
+<section><div class="bar"><h2>Outputs → API operations</h2><div class="legend"><span class="badge resource">Resource</span><span class="badge invoke">Invoke</span></div></div>
+<p class="hint">Each band is one mapping. Hover to trace it or select a node to isolate its connections.</p>
+<p id="fallback" class="empty">Chart unavailable. See the mappings below.</p>
+<div class="scroll" id="plot"><div class="canvas"><div class="columns"><span>Pulumi output</span><span>HTTP method &amp; path</span></div><div id="chart"></div></div></div></section>
+<section><h2>Mapping details</h2><div class="scroll"><table><thead><tr><th>Pulumi output</th><th>HTTP method &amp; path</th><th>Operation ID</th></tr></thead><tbody id="mappingRows">
+{{range $op := .Operations}}{{range .Outputs}}<tr><td><span class="badge {{.Kind}}">{{.Kind}}</span><code>{{.Token}}</code></td><td><span class="badge {{$op.Method}}">{{$op.Method}}</span><code>{{$op.Path}}</code></td><td><code>{{$op.OperationID}}</code></td></tr>{{else}}<tr><td>{{$op.Status}} · {{$op.Reason}}</td><td><code>{{$op.Method}} {{$op.Path}}</code></td><td><code>{{$op.OperationID}}</code></td></tr>{{end}}{{end}}
+</tbody></table></div></section>
+</div>
+<div id="typePanel" hidden>
+<div class="bar"><div class="controls"><input id="typeFilter" type="search" aria-label="Search types" placeholder="Search type, source pointer or output"><select id="origin" aria-label="Source kind"><option value="">All origins</option><option value="component">Component reference</option><option value="inline">Inline</option><option value="generated">Generated</option><option value="multiple">Multiple sources</option><option value="unknown">Unknown</option><option value="ref">Other reference</option></select></div><span id="typeCount" aria-live="polite"></span></div>
+<section><h2>Type origins</h2><p class="hint">Locations are OpenAPI JSON pointers. Multiple sources are candidates for the same token, not proof of a single definition. Select an output to view its operations.</p>
+<div class="scroll"><table><thead><tr><th>Pulumi type</th><th>Observed source</th><th>Used by</th></tr></thead><tbody id="typeRows">
+{{range .Types}}<tr><td><code>{{.Token}}</code>{{if gt (len .Sources) 1}}<br><span class="badge multiple">Multiple sources</span>{{end}}</td><td>{{range .Sources}}<div class="source"><span class="badge {{.Kind}}">{{if eq .Kind "component"}}Component · $ref{{else if eq .Kind "inline"}}Inline{{else if eq .Kind "generated"}}Generated{{else if eq .Kind "ref"}}Other $ref{{else}}Unknown{{end}}</span>{{if .Location}}<code>{{.Location}}</code>{{else if eq .Kind "generated"}}Query parameter container{{else}}No source recorded{{end}}</div>{{end}}</td><td></td></tr>{{end}}
+</tbody></table></div><p class="empty" hidden id="noTypes">No matching types.</p></section>
+</div>
 <script nonce="{{.Nonce}}" src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js" integrity="sha384-C2iskrW/uPW46KzOjrvJIQo4YkV8lkD+QS0CrDN18IIPIpT/g2USu8bTP3nvmIAD" crossorigin="anonymous"></script>
 <script nonce="{{.Nonce}}">
-const operations = {{.Operations}};
+const operations = {{.Operations}} || [];
 function sankeyData(ops) {
   const nodes = new Map(), links = [];
-  function node(depth, name, color, query = name, endpoint = '') {
-    const id = JSON.stringify([depth, endpoint, name]);
-    nodes.set(id, {id, name, depth, query, endpoint, itemStyle:{color}});
-    return id;
-  }
   for (const op of ops) {
-    const endpoint = op.method+' '+op.path;
     for (const out of op.outputs) {
-      const source = node(0, endpoint, '#436ab6');
-      // Sharing this middle node would connect every incoming method to
-      // every outgoing type, including other methods' query parameters.
-      const target = node(1, out.kind+' '+out.token, out.kind==='resource'?'#107e79':'#8458b1', out.token, endpoint);
+      const source = out.kind+':'+out.token;
+      const target = op.method+' '+op.path;
+      nodes.set(source, {id:source, name:out.token, depth:0, kind:out.kind,
+        itemStyle:{color:out.kind==='resource'?'#087668':'#8053b9'}});
+      nodes.set(target, {id:target, name:target, depth:1, itemStyle:{color:'#55738e'}});
       links.push({source, target, value:1});
-      for (const type of out.types) {
-        links.push({source:target, target:node(2, type, '#bd6a27'), value:1/out.types.length});
-      }
     }
   }
   return {nodes, links};
 }
 const el = id => document.getElementById(id);
-const rows = Array.from(document.querySelectorAll('tbody tr'));
-const pageSize = 12;
-let offset = 0, chart;
-function draw(ops) {
-  const {nodes, links} = sankeyData(ops);
-  function tooltip(e) {
-    const {name, endpoint, source, target} = e.data;
-    if (name) return endpoint ? endpoint+' → '+name : name;
-    const from = nodes.get(source), to = nodes.get(target);
-    return [from.endpoint, from.name, to.name].filter(Boolean).join(' → ');
+if (el('diagnostics')) {
+  const events = [...document.querySelectorAll('.log li')];
+  const log = document.querySelector('.log');
+  function filterLog() {
+    const level = el('logLevel').value, query = el('logQuery').value.trim().toLowerCase();
+    let visible = 0;
+    for (const event of events) {
+      event.hidden = (!!level && event.dataset.level !== level) || !event.textContent.toLowerCase().includes(query);
+      if (!event.hidden) visible++;
+    }
+    log.scrollTop = 0;
+    el('logCount').textContent = visible+' of '+events.length+' events';
   }
+  el('logTools').hidden = false;
+  el('logQuery').oninput = filterLog;
+  el('logLevel').onchange = filterLog;
+  filterLog();
+}
+const types = {{.Types}} || [];
+const mappings = [], uses = new Map();
+for (const op of operations) {
+  const endpoint = op.method+' '+op.path;
+  for (const out of op.outputs) {
+    const id = out.kind+':'+out.token;
+    mappings.push({op,out,id,endpoint});
+    for (const token of out.types) {
+      if (!uses.has(token)) uses.set(token,new Map());
+      uses.get(token).set(id,out);
+    }
+  }
+  if (!op.outputs.length) mappings.push({op,id:endpoint,endpoint});
+}
+const rows = [...el('mappingRows').rows];
+mappings.forEach((m,i)=>{m.row=rows[i];});
+mappings.sort((a,b)=>a.id.localeCompare(b.id));
+for (const m of mappings) el('mappingRows').append(m.row);
+const quantity = (n,noun) => n+' '+noun+(n===1?'':'s');
+const total = kind => new Set(mappings.filter(m=>m.out?.kind===kind).map(m=>m.id)).size;
+el('stats').textContent = [quantity(total('resource'),'resource'),quantity(total('invoke'),'invoke'),quantity(operations.length,'operation')].join('  ·  ');
+const pageSize = 12;
+let offset = 0, chart, exact = '';
+function draw(ops) {
+  const {nodes,links} = sankeyData(ops);
   const box = el('chart');
-  box.hidden = !links.length;
+  el('plot').hidden = !links.length || !window.echarts;
   el('fallback').hidden = false;
-  el('fallback').textContent = links.length ? 'Chart unavailable. See the mappings below.' : 'No converted operations on this page.';
-  if (!links.length || !window.echarts) return;
-  box.style.height = Math.max(310, ...[0,1,2].map(d => 32 * [...nodes.values()].filter(n=>n.depth===d).length + 40)) + 'px';
+  el('fallback').textContent = !links.length ? 'No mapped outputs in this selection.' : 'Chart unavailable. See the mappings below.';
+  if (el('plot').hidden) return;
+  const count = depth => [...nodes.values()].filter(n=>n.depth===depth).length;
+  box.style.height = Math.max(245, 40 * Math.max(count(0),count(1)) + 24) + 'px';
   if (!chart) {
-    chart = echarts.init(box, null, {renderer:'svg'});
-    chart.on('click', e => {if (e.data.query) {el('filter').value=e.data.query; reset();}});
-    window.addEventListener('resize', () => chart.resize());
+    chart = echarts.init(box,null,{renderer:'svg'});
+    chart.on('click', e=>{if(e.data.id) isolate(e.data.id,e.data.name);});
   }
   chart.resize();
-  chart.setOption({animation:false,tooltip:{renderMode:'richText',formatter:tooltip},
-    series:[{type:'sankey',data:[...nodes.values()],links,left:8,right:'27%',top:14,bottom:14,
-      nodeGap:16,nodeWidth:11,nodeAlign:'left',draggable:false,emphasis:{focus:'adjacency'},
-      label:{formatter:e=>e.data.name,width:box.clientWidth*.25,overflow:'truncate',backgroundColor:'#ffffffdf',padding:2},lineStyle:{color:'gradient',opacity:.23}}]},true);
+  const label = (position,width) => ({position, distance:12, width:box.clientWidth*width, overflow:'truncate',
+    fontFamily:'monospace',fontSize:13,color:'#182c41',formatter:e=>e.data.name});
+  chart.setOption({animation:false,tooltip:{renderMode:'richText',confine:true,formatter:e=>e.data.name || nodes.get(e.data.source).name+' → '+e.data.target},
+    series:[{type:'sankey',data:[...nodes.values()],links,left:'35%',right:'38%',top:12,bottom:12,
+      levels:[{depth:0,label:label('left',.33)},{depth:1,label:label('right',.36)}],
+      nodeGap:16,nodeWidth:10,draggable:false,emphasis:{focus:'adjacency'},
+      lineStyle:{color:'source',opacity:.26,curveness:.5}}]},true);
   el('fallback').hidden = true;
 }
 function render() {
-  const q = el('filter').value.toLowerCase();
-  const matches = [];
-  operations.forEach((op,i) => {
-    rows[i].hidden = true;
-    if ([op.method+' '+op.path,op.operationId,op.status,...op.outputs.flatMap(o=>[o.kind,o.token,...o.types])].some(s=>s.toLowerCase().includes(q))) matches.push(i);
+  const q=el('filter').value.trim().toLowerCase(), kind=el('kind').value;
+  const matches=mappings.filter(m=>{
+    if (exact) return exact===m.id || exact===m.endpoint;
+    return (!kind || kind===(m.out?.kind || 'unmapped')) &&
+      [m.id,m.endpoint,m.op.operationId,m.op.status].some(s=>s.toLowerCase().includes(q));
   });
-  const page = matches.slice(offset,offset+pageSize);
-  page.forEach(i => rows[i].hidden=false);
-  el('prev').disabled = offset===0;
-  el('next').disabled = offset+pageSize>=matches.length;
-  el('count').textContent = (matches.length ? offset+1 : 0)+'–'+(offset+page.length)+' of '+matches.length+' operations';
-  draw(page.map(i=>operations[i]));
+  const ids=[...new Set(matches.map(m=>m.id))];
+  const page=new Set(ids.slice(offset,offset+pageSize));
+  const visible=matches.filter(m=>page.has(m.id));
+  for(const row of rows) row.hidden=true;
+  for(const m of visible) m.row.hidden=false;
+  el('prev').hidden=el('next').hidden=ids.length<=pageSize;
+  el('prev').disabled=!offset;
+  el('next').disabled=offset+pageSize>=ids.length;
+  el('count').textContent=(visible.length===matches.length ? '' : visible.length+' of ')+quantity(matches.length,'row');
+  draw(visible.filter(m=>m.out).map(m=>({method:m.op.method,path:m.op.path,outputs:[m.out]})));
 }
-function reset() {offset=0;render();}
+function reset() {offset=0;exact='';render();}
+function isolate(id,label) {
+  el('filter').value=label;el('kind').value='';exact=id;offset=0;switchView(false);
+}
+function switchView(showTypes) {
+  el('mapTab').setAttribute('aria-pressed',!showTypes);
+  el('typeTab').setAttribute('aria-pressed',showTypes);
+  el('mapPanel').hidden=showTypes;
+  el('typePanel').hidden=!showTypes;
+  if(!showTypes) render();
+}
+el('typeTab').onclick=()=>switchView(true);
+el('mapTab').onclick=()=>switchView(false);
 el('filter').oninput=reset;
+el('kind').onchange=()=>{if(exact) el('filter').value='';reset();};
+el('clear').onclick=()=>{el('filter').value=el('kind').value='';reset();};
 el('prev').onclick=()=>{offset-=pageSize;render();};
 el('next').onclick=()=>{offset+=pageSize;render();};
-render();
+window.addEventListener('resize',()=>{if (!el('mapPanel').hidden && chart) render();});
+const typeRows=[...el('typeRows').rows];
+const entries=types.map((t,i)=>{
+  const row=typeRows[i], cell=row.cells[2];
+  for(const [id,out] of uses.get(t.token)||[]) {
+    const b=document.createElement('button'); b.className='consumer'; b.textContent=out.token;
+    b.onclick=()=>{isolate(id,out.token);el('mapTab').focus();};cell.append(b);
+  }
+  if(!cell.children.length) cell.textContent='No mapped output';
+  const kinds=t.sources.map(s=>s.kind);
+  if(kinds.length>1) kinds.push('multiple');
+  return {row,kinds,search:row.textContent.toLowerCase(),rank:kinds.includes('multiple')?0:kinds.includes('generated')?2:1};
+});
+entries.sort((a,b)=>a.rank-b.rank);
+for(const e of entries) el('typeRows').append(e.row);
+function filterTypes(){
+  const q=el('typeFilter').value.trim().toLowerCase(), kind=el('origin').value;
+  for (const e of entries) e.row.hidden=!e.search.includes(q) || (!!kind && !e.kinds.includes(kind));
+  const n=entries.filter(e=>!e.row.hidden).length;
+  el('typeCount').textContent=n+' of '+entries.length+' types';
+  el('noTypes').hidden=!!n;
+}
+el('typeFilter').oninput=filterTypes;el('origin').onchange=filterTypes;
+filterTypes();render();
 </script>{{else}}<p>No operation mappings.</p>{{end}}
-</body></html>
+</main></body></html>

@@ -6,8 +6,9 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/golang/glog"
 	"github.com/google/uuid"
+
+	"github.com/cloudy-sky-software/pulschema/internal/diagnostics"
 )
 
 const (
@@ -178,19 +179,21 @@ func getResourceTitleFromOperationID(originalOperationID, method string, isSepar
 		}
 	}
 
-	resourceTitle := ToPascalCase(result)
-
-	glog.Infof("converted operation ID %s to resource title %s\n", originalOperationID, resourceTitle)
-
-	return resourceTitle
+	return ToPascalCase(result)
 }
 
-func getResourceTitleFromParentPath(pathItem *openapi3.PathItem, isSeparatedByTypeSpecNamespace bool) string {
+func (o *OpenAPIContext) resourceTitle(operationID, method string) string {
+	title := getResourceTitleFromOperationID(operationID, method, o.OperationIDsHaveTypeSpecNamespace)
+	o.diagnostics.Emitf(diagnostics.Info, "resourceTitle", "converted operation ID %s to resource title %s", operationID, title)
+	return title
+}
+
+func (o *OpenAPIContext) getResourceTitleFromParentPath(pathItem *openapi3.PathItem) string {
 	switch {
 	case pathItem.Post != nil:
-		return getResourceTitleFromOperationID(pathItem.Post.OperationID, http.MethodPost, isSeparatedByTypeSpecNamespace)
+		return o.resourceTitle(pathItem.Post.OperationID, http.MethodPost)
 	case pathItem.Put != nil:
-		return getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, isSeparatedByTypeSpecNamespace)
+		return o.resourceTitle(pathItem.Put.OperationID, http.MethodPut)
 	}
 
 	return ""
