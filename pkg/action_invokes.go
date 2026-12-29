@@ -8,11 +8,10 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/golang/glog"
 	"github.com/pulumi/pulumi/pkg/v3/codegen"
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
-	"github.com/cloudy-sky-software/pulschema/internal/reports"
+	"github.com/cloudy-sky-software/pulschema/internal/diagnostics"
 )
 
 // processActionInvokes looks through the resource
@@ -111,8 +110,7 @@ func (o *OpenAPIContext) processActionInvokes() {
 		parts := strings.Split(originalTypTok, ":")
 		// The last part of the type token is the resource name.
 		actionInvokeTypTok := fmt.Sprintf("%s:%s:execute%s", parts[0], parts[1], parts[2])
-		reports.Note(o.Report, "actionInvoke", "%s converted to %s", originalTypTok, actionInvokeTypTok)
-		glog.Infof("Converting mutation-only resource %s to action invoke %s", originalTypTok, actionInvokeTypTok)
+		o.diagnostics.Emitf(diagnostics.Info, "actionInvoke", "%s converted to %s", originalTypTok, actionInvokeTypTok)
 
 		o.Pkg.Functions[actionInvokeTypTok] = fSpec
 		// Copy the metadata map to the new type token.

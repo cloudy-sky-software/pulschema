@@ -39,6 +39,20 @@ For example, `GET /v1/things/{id}` maps to both `cloud:things/v1:Thing` and
 include only the branches mapped to that operation. A mapping does not imply that every OpenAPI
 field was preserved. Check `diagnostics` for conversion decisions, fallbacks and warnings.
 
+To receive diagnostics during conversion, register callbacks before calling
+`GatherResourcesFromAPI`. They run synchronously in registration order, alongside the
+built-in report and `glog` sinks. Filtering `glog` output does not filter other sinks.
+
+```go
+ctx.DiagnosticSinks = append(ctx.DiagnosticSinks, func(d pkg.Diagnostic) {
+    fmt.Printf("%s [%s] %s\n", d.Level, d.Code, d.Message)
+})
+```
+
+Each callback receives a value with a `Level` (`note`, `debug`, `info`, or `warning`),
+`Code`, and formatted `Message`. These are the conversion decisions, fallbacks and
+warnings in `diagnostics`, not routine progress logs or returned errors.
+
 The HTML report shows 12 operations per page. Filter by endpoint, operation ID, status or token.
 The Sankey uses Apache ECharts from a pinned CDN URL, with SHA-384 Subresource Integrity for
 its bytes and a fresh Content Security Policy nonce for scripts. The table remains available offline.

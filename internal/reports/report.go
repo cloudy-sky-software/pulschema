@@ -5,7 +5,6 @@ package reports
 
 import (
 	"cmp"
-	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -13,6 +12,8 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
+
+	"github.com/cloudy-sky-software/pulschema/internal/diagnostics"
 )
 
 // ConversionReport describes one completed GatherResourcesFromAPI run.
@@ -49,10 +50,9 @@ func NewConversionReport(name string) *ConversionReport {
 	return &ConversionReport{Version: 1, Package: name, Operations: []OperationReport{}, Diagnostics: []Diagnostic{}, Errors: []string{}}
 }
 
-func Note(r *ConversionReport, code, format string, args ...any) {
-	if r != nil {
-		r.Diagnostics = append(r.Diagnostics, Diagnostic{code, fmt.Sprintf(format, args...)})
-	}
+// Record collects an event without changing the version 1 report format.
+func (r *ConversionReport) Record(event diagnostics.Event) {
+	r.Diagnostics = append(r.Diagnostics, Diagnostic{Code: event.Code, Message: event.Message})
 }
 
 // Source contains the final schema and endpoint assignments, independent of
