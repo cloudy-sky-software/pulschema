@@ -23,6 +23,8 @@ import (
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/util/contract"
 
+	"github.com/cloudy-sky-software/pulschema/internal/diagnostics"
+	"github.com/cloudy-sky-software/pulschema/internal/reports"
 	"github.com/cloudy-sky-software/pulschema/pkg/exclusions"
 )
 
@@ -47,9 +49,17 @@ var versionRegex = regexp.MustCompile("v[0-9]+[a-z0-9]*")
 // with no response schema. Do not mutate.
 var defaultEmptySchemaDoNotMutate = openapi3.NewSchema()
 
+// ConversionReport is the diagnostic output of GatherResourcesFromAPI.
+type ConversionReport = reports.ConversionReport
+
 // OpenAPIContext represents an OpenAPI spec from which a Pulumi package
 // spec can be extracted.
 type OpenAPIContext struct {
+	// ReportOutputDir receives conversion.json and conversion.html. An empty
+	// value defaults to reports/ relative to the working directory.
+	ReportOutputDir string
+	// Report contains the latest conversion diagnostics and schema mappings.
+	Report *ConversionReport
 	// Doc is the parsed, validated OpenAPI spec.
 	Doc openapi3.T
 	// Pkg is the Pulumi schema spec.
@@ -110,9 +120,13 @@ type OpenAPIContext struct {
 	// to invokes (aka Pulumi functions) instead of resources.
 	ProcessMutationOnlyResourcesAsInvokes *bool
 
+	diagnostics diagnostics.Engine
+
 	// resourceCRUDMap is a map of the Pulumi resource type
 	// token to its CRUD endpoints.
 	resourceCRUDMap map[string]*CRUDOperationsMap
+	// queryWrappers tracks generated per-operation containers only when reporting.
+	queryWrappers map[string]bool
 	// exclusionEvaluator evaluates which endpoints should
 	// be excluded.
 	exclusionEvaluator *exclusions.ExclusionEvaluator
@@ -145,7 +159,8 @@ func (d *duplicateEnumError) Error() string {
 	return d.msg
 }
 
-// GatherResourcesFromAPI gathers resources from API endpoints.
+// GatherResourcesFromAPI gathers resources from API endpoints and writes
+// JSON and HTML conversion reports to ReportOutputDir (default: reports/).
 // The goal is to extract resources and map their corresponding CRUD
 // operations.
 //
@@ -158,6 +173,30 @@ func (d *duplicateEnumError) Error() string {
 //     which properties can be patched when changes are detected in Diff() vs.
 //     which ones will force a resource replacement.
 func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]string) (*ProviderMetadata, openapi3.T, error) {
+	if o.Report == nil {
+		o.Report = reports.NewConversionReport(o.Pkg.Name)
+	} else {
+		*o.Report = *reports.NewConversionReport(o.Pkg.Name)
+	}
+	o.diagnostics = diagnostics.Engine{}
+	o.diagnostics.Register(diagnostics.Glog, reports.Sink(o.Report))
+	o.queryWrappers = map[string]bool{}
+	metadata, doc, err := o.gatherResourcesFromAPI(csharpNamespaces)
+	if err != nil {
+		o.Report.Errors = append(o.Report.Errors, err.Error())
+	} else {
+		o.finishReport()
+	}
+	if writeErr := o.Report.Write(o.ReportOutputDir); writeErr != nil {
+		if err != nil {
+			return nil, doc, fmt.Errorf("%w; writing conversion report: %w", err, writeErr)
+		}
+		return nil, doc, fmt.Errorf("writing conversion report: %w", writeErr)
+	}
+	return metadata, doc, err
+}
+
+func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]string) (*ProviderMetadata, openapi3.T, error) {
 	evaluator, err := exclusions.NewExclusionEvaluator(o.Exclusions, o.ExcludedPaths)
 	if err != nil {
 		return nil, o.Doc, errors.Wrap(err, "failed to initialize exclusion evaluator")
@@ -249,6 +288,7 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 				}
 			}
 			if respType == nil || respType.Schema == nil || respType.Schema.Value == nil {
+				o.diagnostics.Emitf(diagnostics.Note, "emptyResponse", "GET %s: using an empty response schema", path)
 				// Create an empty response type.
 				respType = openapi3.NewMediaType().WithSchema(defaultEmptySchemaDoNotMutate)
 			}
@@ -611,6 +651,32 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 	}, o.Doc, nil
 }
 
+// Adapt the provider metadata to the reporting package without exposing
+// the converter's internal state or changing the metadata format.
+func (o *OpenAPIContext) finishReport() {
+	source := reports.Source{
+		Paths:         o.Doc.Paths,
+		Pkg:           o.Pkg,
+		ShouldExclude: o.exclusionEvaluator.ShouldExclude,
+		QueryWrappers: o.queryWrappers,
+		Mappings:      make(map[string][]reports.Endpoint, len(o.resourceCRUDMap)),
+	}
+	for token, crud := range o.resourceCRUDMap {
+		createMethod := http.MethodPost
+		if crud.C != nil && o.Doc.Paths.Find(*crud.C).Post == nil {
+			createMethod = http.MethodPut
+		}
+		source.Mappings[token] = []reports.Endpoint{
+			{Path: crud.C, Method: createMethod, Role: QueryParamsOpCreate},
+			{Path: crud.R, Method: http.MethodGet, Role: QueryParamsOpRead},
+			{Path: crud.U, Method: http.MethodPatch, Role: QueryParamsOpUpdate},
+			{Path: crud.P, Method: http.MethodPut, Role: QueryParamsOpPut},
+			{Path: crud.D, Method: http.MethodDelete, Role: QueryParamsOpDelete},
+		}
+	}
+	source.Finish(o.Report)
+}
+
 // genListFunc returns a function spec for a GET API endpoint that returns a list of objects.
 // The item type can have a discriminator in the schema. This method will return a type
 // that will refer to an output type that uses the discriminator properties to correctly
@@ -618,6 +684,7 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 func (o *OpenAPIContext) genListFunc(pathItem openapi3.PathItem, returnTypeSchema openapi3.SchemaRef, module, funcName string) (*pschema.FunctionSpec, error) {
 	parentName := ToPascalCase(funcName)
 	funcPkgCtx := &resourceContext{
+		diagnostics:       o.diagnostics,
 		mod:               module,
 		pkg:               o.Pkg,
 		openapiComponents: *o.Doc.Components,
@@ -725,6 +792,7 @@ func (o *OpenAPIContext) genListFunc(pathItem openapi3.PathItem, returnTypeSchem
 func (o *OpenAPIContext) genGetFunc(pathItem openapi3.PathItem, returnTypeSchema openapi3.SchemaRef, module, funcName string) pschema.FunctionSpec {
 	parentName := ToPascalCase(funcName)
 	funcPkgCtx := &resourceContext{
+		diagnostics:       o.diagnostics,
 		mod:               module,
 		pkg:               o.Pkg,
 		openapiComponents: *o.Doc.Components,
@@ -874,7 +942,8 @@ func (o *OpenAPIContext) gatherResource(
 	}
 
 	if len(resourceRequestType.OneOf) > 0 {
-		glog.Infof("OneOf definition missing discriminator. Will treat it as AllOf for resource %s. All input properties will be optional.", resourceName)
+		o.diagnostics.Emitf(diagnostics.Info, "oneOfFallback",
+			"OneOf definition missing discriminator. Will treat it as AllOf for resource %s. All input properties will be optional.", resourceName)
 		schemaRefs := resourceRequestType.OneOf
 		for _, schemaRef := range schemaRefs {
 			schemaRef.Value.Required = nil
@@ -897,6 +966,7 @@ func (o *OpenAPIContext) gatherResource(
 // based on its API schema. Returns the Pulumi type token for the newly-added resource.
 func (o *OpenAPIContext) gatherResourceProperties(resourceName string, requestBodySchema openapi3.Schema, responseBodySchema *openapi3.Schema, apiPath, module string) (*string, error) {
 	pkgCtx := &resourceContext{
+		diagnostics:       o.diagnostics,
 		mod:               module,
 		pkg:               o.Pkg,
 		resourceName:      resourceName,
@@ -1052,7 +1122,8 @@ func (o *OpenAPIContext) gatherResourceProperties(resourceName string, requestBo
 		// (or should) have this property already,
 		// so ignore it.
 		if propSchema == nil {
-			glog.Warningf("Schema not found for required property: %s (type: %s)", requiredProp, resourceName)
+			o.diagnostics.Emitf(diagnostics.Warning, "missingProperty",
+				"Schema not found for required property: %s (type: %s)", requiredProp, resourceName)
 			continue
 		}
 
@@ -1461,7 +1532,8 @@ func (ctx *resourceContext) propertyTypeSpec(parentName string, propSchema opena
 				return nil, false, errors.Wrapf(err, "generating array item type (parentName: %s)", parentName)
 			}
 		} else {
-			glog.V(3).Infof("Array item type not specified for %s. Falling back to string items.", parentName)
+			ctx.diagnostics.Emitf(diagnostics.Debug, "arrayFallback",
+				"Array item type not specified for %s. Falling back to string items.", parentName)
 			elementType = &pschema.TypeSpec{Type: openapi3.TypeString}
 		}
 
@@ -1606,7 +1678,8 @@ func (ctx *resourceContext) genPropertiesFromAllOf(parentName string, allOf open
 
 	for _, schemaRef := range allOf {
 		if schemaRef.Ref == "" && !schemaRef.Value.Type.Is(openapi3.TypeObject) {
-			glog.Warningf("Prop type %s uses allOf schema but one of the schema refs is invalid", parentName)
+			ctx.diagnostics.Emitf(diagnostics.Warning, "invalidAllOf",
+				"Prop type %s uses allOf schema but one of the schema refs is invalid", parentName)
 			continue
 		}
 
