@@ -19,10 +19,28 @@ SDKs for a provider.
 -   Handles discriminated types
 -   Handles `AllOf`, `OneOf`, `AnyOf`
 -   Creates a metadata map for resource type tokens that map to CRUD operations
--   Generates schema for Pulumi functions, aka invokes, from `GET` methods
+-   Generates schema for Pulumi functions, aka invokes, from `GET` methods and, optionally, standalone mutations
 -   Maps path params as required inputs in the resource schema for easier mapping of inputs
     to HTTP requests
 -   Maps query params to a `queryParams` input on resources and functions (see below)
+
+### Action Invokes
+
+Action invokes expose standalone mutations (`POST`, `PATCH`, `DELETE`, or `PUT`) as Pulumi functions
+instead of managed resources. To opt in, set `ProcessMutationOnlyResourcesAsInvokes: new(true)`
+on `pkg.OpenAPIContext` before calling `GatherResourcesFromAPI`. The option is off by default.
+
+Pulschema converts a generated resource token only if its metadata has no read (`R`) mapping
+and exactly one mutation mapping (`C`, `U`, `D` or `P`). It leaves `GET` invokes unchanged and
+skips tokens listed in `AllowedResourcesWithoutReadEndpoint`. It replaces the resource token
+with `<package>:<module>:execute<ResourceName>` and moves the single endpoint mapping to that
+function token in the existing `crudMap`. The provider must use that mapping to dispatch the invoke.
+
+For example, the [test spec](pkg/testdata/action_invokes.yml) defines `POST /v2/fakeResource/{parent_id}/action`
+with operation ID `fake_resource_action` and a required `do_it` request body property. It generates
+`fake-package:fakeresource/v2:executeFakeResourceAction` with two required string inputs: `parentId`
+(the path parameter) and `doIt` (the body property). Callers supply path parameters explicitly because
+there is no resource state to supply them.
 
 ### Query Params
 
@@ -30,12 +48,13 @@ Every resource and function gets an optional `queryParams` input. Each endpoint 
 type with a property for every `in: query` param defined in the spec (path-level params included),
 plus an `additionalParams` map of strings for arbitrary query params that aren't in the spec.
 
--   **Functions** (`get*`/`list*`): `queryParams` refers to a `<FuncName>QueryParams` type, for example
+-   **GET functions** (`get*`/`list*`): `queryParams` refers to a `<FuncName>QueryParams` type, for example
     `GetWidgetQueryParams`.
--   **Resources**: `queryParams` refers to a `<Resource>QueryParams` type that has one property per CRUD
-    operation: `create`, `read`, `update` (PATCH), `put` (PUT) and `delete`. Each of these refers to a
+-   **Resources**: `queryParams` refers to a `<Resource>QueryParams` type that has one property per mapped
+    CRUD operation: `create`, `read`, `update` (PATCH), `put` (PUT) and `delete`. Each of these refers to a
     `<Resource><Op>QueryParams` type, for example `WidgetDeleteQueryParams`. `queryParams` is also an output
     property, so providers can read it from state during Read and Delete.
+-   **Action invokes**: `queryParams` uses the resource-style type with just the mapped operation.
 
 `queryParams` (and the operation property) is required only if the endpoint has a required query param.
 
