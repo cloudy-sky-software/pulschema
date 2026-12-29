@@ -1,6 +1,7 @@
 // Copyright 2026, Cloudy Sky Software.
 
-package pkg
+// Package reports maps completed conversions to JSON and HTML diagnostics.
+package reports
 
 import (
 	"cmp"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 )
 
@@ -47,19 +49,35 @@ func NewConversionReport(name string) *ConversionReport {
 	return &ConversionReport{Version: 1, Package: name, Operations: []OperationReport{}, Diagnostics: []Diagnostic{}, Errors: []string{}}
 }
 
-func (r *ConversionReport) note(code, format string, args ...any) {
+func Note(r *ConversionReport, code, format string, args ...any) {
 	if r != nil {
 		r.Diagnostics = append(r.Diagnostics, Diagnostic{code, fmt.Sprintf(format, args...)})
 	}
 }
 
-// finishReport joins final CRUD metadata (including rewritten actions) to schema
+// Source contains the final schema and endpoint assignments, independent of
+// the converter's mutable state and provider metadata format.
+type Source struct {
+	Paths         *openapi3.Paths
+	Pkg           *pschema.PackageSpec
+	ShouldExclude func(method, path string) bool
+	QueryWrappers map[string]bool
+	Mappings      map[string][]Endpoint
+}
+
+// Endpoint identifies a CRUD role on one generated token.
+type Endpoint struct {
+	Path   *string
+	Method string
+	Role   string
+}
+
+// Finish joins final CRUD metadata (including rewritten actions) to schema
 // entries. Metadata alone may describe a resource that was never emitted.
-func (o *OpenAPIContext) finishReport() {
-	r := o.Report
+func (o *Source) Finish(r *ConversionReport) {
 	byEndpoint := map[string]*OperationReport{}
-	for _, path := range slices.Sorted(maps.Keys(o.Doc.Paths.Map())) {
-		operations := o.Doc.Paths.Value(path).Operations()
+	for _, path := range slices.Sorted(maps.Keys(o.Paths.Map())) {
+		operations := o.Paths.Value(path).Operations()
 		for _, method := range slices.Sorted(maps.Keys(operations)) {
 			op := &OperationReport{
 				Method: method, Path: path, OperationID: operations[method].OperationID,
@@ -68,7 +86,7 @@ func (o *OpenAPIContext) finishReport() {
 			switch method {
 			case http.MethodGet, http.MethodPut, http.MethodPost, http.MethodPatch, http.MethodDelete:
 				op.Reason = "No final resource or invoke mapped to this operation"
-				if o.exclusionEvaluator.ShouldExclude(method, path) {
+				if o.ShouldExclude(method, path) {
 					op.Status = "excluded"
 					op.Reason = "Matched an exclusion rule"
 				}
@@ -78,7 +96,7 @@ func (o *OpenAPIContext) finishReport() {
 			byEndpoint[method+" "+path] = op
 		}
 	}
-	for _, token := range slices.Sorted(maps.Keys(o.resourceCRUDMap)) {
+	for _, token := range slices.Sorted(maps.Keys(o.Mappings)) {
 		o.mapOutputs(token, byEndpoint)
 	}
 	for _, key := range slices.Sorted(maps.Keys(byEndpoint)) {
@@ -89,27 +107,13 @@ func (o *OpenAPIContext) finishReport() {
 	})
 }
 
-func (o *OpenAPIContext) mapOutputs(token string, byEndpoint map[string]*OperationReport) {
-	crud := o.resourceCRUDMap[token]
-	createMethod := http.MethodPost
-	if crud.C != nil && o.Doc.Paths.Find(*crud.C).Post == nil {
-		createMethod = http.MethodPut
-	}
+func (o *Source) mapOutputs(token string, byEndpoint map[string]*OperationReport) {
 	// PUT may fill both C and P. Merge its query parameter branches.
 	roles := map[*OperationReport][]string{}
-	for _, slot := range []struct {
-		path         *string
-		method, role string
-	}{
-		{crud.C, createMethod, QueryParamsOpCreate},
-		{crud.R, http.MethodGet, QueryParamsOpRead},
-		{crud.U, http.MethodPatch, QueryParamsOpUpdate},
-		{crud.P, http.MethodPut, QueryParamsOpPut},
-		{crud.D, http.MethodDelete, QueryParamsOpDelete},
-	} {
-		if slot.path != nil {
-			if op := byEndpoint[slot.method+" "+*slot.path]; op != nil {
-				roles[op] = append(roles[op], slot.role)
+	for _, slot := range o.Mappings[token] {
+		if slot.Path != nil {
+			if op := byEndpoint[slot.Method+" "+*slot.Path]; op != nil {
+				roles[op] = append(roles[op], slot.Role)
 			}
 		}
 	}
@@ -149,17 +153,17 @@ func (op *OperationReport) add(kind, token string, t *typeWalker) {
 // Follow local references per output, not globally: shared and recursive types
 // must appear once for each consumer, regardless of generation order.
 type typeWalker struct {
-	ctx  *OpenAPIContext
+	ctx  *Source
 	seen map[string]bool
 }
 
-func (o *OpenAPIContext) newTypeWalker() *typeWalker { return &typeWalker{o, map[string]bool{}} }
+func (o *Source) newTypeWalker() *typeWalker { return &typeWalker{o, map[string]bool{}} }
 
 func (t *typeWalker) properties(props map[string]pschema.PropertySpec, roles []string) {
 	for name, p := range props {
-		if name == QueryParamsPropName && roles != nil {
-			token := strings.TrimPrefix(p.Ref, typesSchemaRefPrefix)
-			if wrapper, ok := t.ctx.Pkg.Types[token]; ok && t.ctx.queryWrappers[token] {
+		if name == "queryParams" && roles != nil {
+			token := strings.TrimPrefix(p.Ref, "#/types/")
+			if wrapper, ok := t.ctx.Pkg.Types[token]; ok && t.ctx.QueryWrappers[token] {
 				t.seen[token] = true
 				for _, role := range roles {
 					t.visit(wrapper.Properties[role].TypeSpec)
@@ -172,7 +176,7 @@ func (t *typeWalker) properties(props map[string]pschema.PropertySpec, roles []s
 }
 
 func (t *typeWalker) visit(s pschema.TypeSpec) {
-	if token, ok := strings.CutPrefix(s.Ref, typesSchemaRefPrefix); ok && !t.seen[token] {
+	if token, ok := strings.CutPrefix(s.Ref, "#/types/"); ok && !t.seen[token] {
 		if typ, exists := t.ctx.Pkg.Types[token]; exists {
 			t.seen[token] = true
 			t.properties(typ.Properties, nil)

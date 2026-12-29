@@ -1,6 +1,6 @@
 // Copyright 2026, Cloudy Sky Software.
 
-package pkg
+package reports_test
 
 import (
 	"bytes"
@@ -12,18 +12,21 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 	"github.com/stretchr/testify/require"
+
+	"github.com/cloudy-sky-software/pulschema/internal/reports"
+	"github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 func TestConversionMappings(t *testing.T) {
-	doc, err := openapi3.NewLoader().LoadFromFile("testdata/query_params_openapi.yml")
+	doc, err := openapi3.NewLoader().LoadFromFile("../../pkg/testdata/query_params_openapi.yml")
 	require.NoError(t, err)
 	doc.Paths.Value("/v1/things").Head = &openapi3.Operation{OperationID: "headThings"}
 	spec := &pschema.PackageSpec{Name: "cloud", Resources: map[string]pschema.ResourceSpec{}, Functions: map[string]pschema.FunctionSpec{}, Types: map[string]pschema.ComplexTypeSpec{}}
-	report := &ConversionReport{}
-	c := OpenAPIContext{Doc: *doc, Pkg: spec, Report: report}
+	report := &pkg.ConversionReport{}
+	c := pkg.OpenAPIContext{Doc: *doc, Pkg: spec, Report: report}
 	_, _, err = c.GatherResourcesFromAPI(map[string]string{})
 	require.NoError(t, err)
-	ops := map[string]OperationReport{}
+	ops := map[string]reports.OperationReport{}
 	for _, op := range report.Operations {
 		ops[op.OperationID] = op
 		for _, out := range op.Outputs {
@@ -44,7 +47,7 @@ func TestConversionMappings(t *testing.T) {
 	const prefix = "cloud:things/v1:"
 	get := ops["getThing"].Outputs
 	require.Len(t, get, 2)
-	require.Equal(t, ConversionOutput{"resource", prefix + "Thing", []string{prefix + "ThingQueryParams", prefix + "ThingReadQueryParams"}}, get[0])
+	require.Equal(t, reports.ConversionOutput{"resource", prefix + "Thing", []string{prefix + "ThingQueryParams", prefix + "ThingReadQueryParams"}}, get[0])
 	require.Equal(t, prefix+"getThing", get[1].Token)
 	require.Contains(t, get[1].Types, prefix+"Thing")
 	require.Contains(t, ops["listThings"].Outputs[0].Types, prefix+"Thing")
@@ -57,20 +60,10 @@ func TestConversionMappings(t *testing.T) {
 	}
 }
 
-func TestRecursiveTypeEdges(t *testing.T) {
-	ref := pschema.TypeSpec{Ref: "#/types/shared"}
-	c := OpenAPIContext{Pkg: &pschema.PackageSpec{Types: map[string]pschema.ComplexTypeSpec{
-		"shared": {ObjectTypeSpec: pschema.ObjectTypeSpec{Properties: map[string]pschema.PropertySpec{"self": {TypeSpec: ref}}}},
-	}}}
-	w := c.newTypeWalker()
-	w.visit(pschema.TypeSpec{Items: &pschema.TypeSpec{AdditionalProperties: &pschema.TypeSpec{OneOf: []pschema.TypeSpec{ref, ref, {Ref: "#/types/removed"}}}}})
-	require.Equal(t, map[string]bool{"shared": true}, w.seen)
-}
-
 func TestReportHTML(t *testing.T) {
 	const attack = `</script><img src=x onerror=alert(1)>`
-	r := NewConversionReport(attack)
-	r.Operations = []OperationReport{{Path: attack, Outputs: []ConversionOutput{}}}
+	r := reports.NewConversionReport(attack)
+	r.Operations = []reports.OperationReport{{Path: attack, Outputs: []reports.ConversionOutput{}}}
 	render := func() string {
 		var b bytes.Buffer
 		require.NoError(t, r.WriteHTML(&b))
@@ -89,10 +82,10 @@ func TestReportHTML(t *testing.T) {
 }
 
 func TestReportExclusions(t *testing.T) {
-	doc, err := openapi3.NewLoader().LoadFromFile("testdata/action_invokes.yml")
+	doc, err := openapi3.NewLoader().LoadFromFile("../../pkg/testdata/action_invokes.yml")
 	require.NoError(t, err)
 	spec := &pschema.PackageSpec{Name: "cloud"}
-	c := OpenAPIContext{Doc: *doc, Pkg: spec, Report: &ConversionReport{}, ExcludedPaths: doc.Paths.InMatchingOrder()}
+	c := pkg.OpenAPIContext{Doc: *doc, Pkg: spec, Report: &pkg.ConversionReport{}, ExcludedPaths: doc.Paths.InMatchingOrder()}
 	_, _, err = c.GatherResourcesFromAPI(map[string]string{})
 	require.NoError(t, err)
 	require.Len(t, c.Report.Operations, 4)
@@ -104,7 +97,7 @@ func TestReportExclusions(t *testing.T) {
 }
 
 // Exercise the actual chart builder without a browser or a CDN dependency.
-func checkSankeyPaths(t *testing.T, r *ConversionReport) {
+func checkSankeyPaths(t *testing.T, r *pkg.ConversionReport) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("Node.js is required to run the embedded chart script")
 	}

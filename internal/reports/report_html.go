@@ -1,6 +1,6 @@
 // Copyright 2026, Cloudy Sky Software.
 
-package pkg
+package reports
 
 import (
 	"crypto/rand"

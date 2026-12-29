@@ -15,6 +15,8 @@ import (
 
 	"github.com/pulumi/pulumi/pkg/v3/codegen"
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
+
+	"github.com/cloudy-sky-software/pulschema/internal/reports"
 )
 
 const (
@@ -149,7 +151,7 @@ func (o *OpenAPIContext) genQueryParamsType(module, typeName string, params open
 		const message = "Query params type %s has a query param called %s. " +
 			"Arbitrary query params cannot be specified for this endpoint."
 		glog.Warningf(message, typeName, AdditionalQueryParamsPropName)
-		o.Report.note("queryCollision", message, typeName, AdditionalQueryParamsPropName)
+		reports.Note(o.Report, "queryCollision", message, typeName, AdditionalQueryParamsPropName)
 	} else {
 		properties[AdditionalQueryParamsPropName] = pschema.PropertySpec{
 			Description: "Additional query params to send with the request that are not defined in the API spec.",
@@ -197,13 +199,13 @@ func (o *OpenAPIContext) addQueryParamsToResources() error {
 		if _, ok := resourceSpec.InputProperties[QueryParamsPropName]; ok {
 			const message = "Resource %s already has an input property called %s. Skipping query params for it."
 			glog.Warningf(message, tok, QueryParamsPropName)
-			o.Report.note("queryCollision", message, tok, QueryParamsPropName)
+			reports.Note(o.Report, "queryCollision", message, tok, QueryParamsPropName)
 			continue
 		}
 		if _, ok := resourceSpec.Properties[QueryParamsPropName]; ok {
 			const message = "Resource %s already has an output property called %s. Skipping query params for it."
 			glog.Warningf(message, tok, QueryParamsPropName)
-			o.Report.note("queryCollision", message, tok, QueryParamsPropName)
+			reports.Note(o.Report, "queryCollision", message, tok, QueryParamsPropName)
 			continue
 		}
 

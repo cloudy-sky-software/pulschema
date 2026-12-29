@@ -1,6 +1,6 @@
 // Copyright 2026, Cloudy Sky Software.
 
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -24,7 +24,7 @@ func TestRun(t *testing.T) {
 		require.NoError(t, json.Unmarshal(b, &r))
 		return r
 	}
-	require.Equal(t, 0, run(append(args, "../../pkg/testdata/action_invokes.yml")))
+	require.Equal(t, 0, Run(append(args, "../../../pkg/testdata/action_invokes.yml")))
 	r := read()
 	require.Empty(t, r.Errors)
 	require.Len(t, r.Operations, 4)
@@ -36,8 +36,8 @@ func TestRun(t *testing.T) {
 	b, err := os.ReadFile(html)
 	require.NoError(t, err)
 	require.Contains(t, string(b), action)
-	require.Equal(t, 1, run(append(args, filepath.Join(dir, "missing.yaml"))))
+	require.Equal(t, 1, Run(append(args, filepath.Join(dir, "missing.yaml"))))
 	require.NotEmpty(t, read().Errors)
 	require.Empty(t, read().Operations)
-	require.Equal(t, 2, run(append(args, dest)))
+	require.Equal(t, 2, Run(append(args, dest)))
 }
