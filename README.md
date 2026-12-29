@@ -14,44 +14,15 @@ This module is a library that can convert an OpenAPI spec to a Pulumi schema spe
 From there, using Pulumi's codegen tools, one can generate the necessary language
 SDKs for a provider.
 
-## Conversion reports
-
-When your provider calls `GatherResourcesFromAPI`, Pulschema writes `conversion.json` and
-`conversion.html` to `reports/` in the process working directory. To use a different directory,
-set `ReportOutputDir` on the provider's existing `OpenAPIContext` before conversion:
-
-```go
-ctx.ReportOutputDir = "build/reports"
-metadata, doc, err := ctx.GatherResourcesFromAPI(csharpNamespaces)
-```
-
-Pulschema creates the directory if needed and replaces the files on each run. Use separate
-directories for concurrent conversions. `ctx.Report` also holds the result in memory. Reports
-reflect the provider's actual conversion options and exclude later edits to the generated schema.
-If conversion returns an error, the reports contain `errors` instead of partial mappings.
-`GatherResourcesFromAPI` also returns an error if it cannot write the reports.
-
-JSON version 1 lists each method and path under `operations`, with its `operationId`, status
-(`converted`, `excluded` or `skipped`), a reason for any gap, and `outputs`. Each output names
-an actual resource or invoke token and the local `types` reachable from its inputs and outputs.
-For example, `GET /v1/things/{id}` maps to both `cloud:things/v1:Thing` and
-`cloud:things/v1:getThing`. Shared types appear under each consumer; resource query parameters
-include only the branches mapped to that operation. A mapping does not imply that every OpenAPI
-field was preserved. Check `diagnostics` for conversion decisions, fallbacks and warnings.
-
-The HTML report shows 12 operations per page. Filter by endpoint, operation ID, status or token.
-The Sankey uses Apache ECharts from a pinned CDN URL, with SHA-384 Subresource Integrity for
-its bytes and a fresh Content Security Policy nonce for scripts. The table remains available offline.
-
 ## Features
 
--   Handles discriminated types
--   Handles `AllOf`, `OneOf`, `AnyOf`
--   Creates a metadata map for resource type tokens that map to CRUD operations
--   Generates schema for Pulumi functions, aka invokes, from `GET` methods and, optionally, standalone mutations
--   Maps path params as required inputs in the resource schema for easier mapping of inputs
-    to HTTP requests
--   Maps query params to a `queryParams` input on resources and functions (see below)
+- Handles discriminated types
+- Handles `AllOf`, `OneOf`, `AnyOf`
+- Creates a metadata map for resource type tokens that map to CRUD operations
+- Generates schema for Pulumi functions, aka invokes, from `GET` methods and, optionally, standalone mutations
+- Maps path params as required inputs in the resource schema for easier mapping of inputs
+  to HTTP requests
+- Maps query params to a `queryParams` input on resources and functions (see below)
 
 ### Action Invokes
 
@@ -77,13 +48,13 @@ Every resource and function gets an optional `queryParams` input. Each endpoint 
 type with a property for every `in: query` param defined in the spec (path-level params included),
 plus an `additionalParams` map of strings for arbitrary query params that aren't in the spec.
 
--   **GET functions** (`get*`/`list*`): `queryParams` refers to a `<FuncName>QueryParams` type, for example
-    `GetWidgetQueryParams`.
--   **Resources**: `queryParams` refers to a `<Resource>QueryParams` type that has one property per mapped
-    CRUD operation: `create`, `read`, `update` (PATCH), `put` (PUT) and `delete`. Each of these refers to a
-    `<Resource><Op>QueryParams` type, for example `WidgetDeleteQueryParams`. `queryParams` is also an output
-    property, so providers can read it from state during Read and Delete.
--   **Action invokes**: `queryParams` uses the resource-style type with just the mapped operation.
+- **GET functions** (`get*`/`list*`): `queryParams` refers to a `<FuncName>QueryParams` type, for example
+  `GetWidgetQueryParams`.
+- **Resources**: `queryParams` refers to a `<Resource>QueryParams` type that has one property per mapped
+  CRUD operation: `create`, `read`, `update` (PATCH), `put` (PUT) and `delete`. Each of these refers to a
+  `<Resource><Op>QueryParams` type, for example `WidgetDeleteQueryParams`. `queryParams` is also an output
+  property, so providers can read it from state during Read and Delete.
+- **Action invokes**: `queryParams` uses the resource-style type with just the mapped operation.
 
 `queryParams` (and the operation property) is required only if the endpoint has a required query param.
 
@@ -98,6 +69,31 @@ That is, you'll need to standardize your OpenAPI spec with the following rules.
 This is required since the OpenaPI docs created by cloud providers aren't always perfect.
 
 **NEW**: Refer to the [conformance repo](https://github.com/cloudy-sky-software/cloud-provider-api-conformance) for the rules related to the OpenAPI spec.
+
+## Conversion reports
+
+When your provider calls `GatherResourcesFromAPI`, Pulschema writes `conversion.json` and
+`conversion.html` to `reports/` in the process working directory. To use a different directory,
+set `ReportOutputDir` on the provider's existing `OpenAPIContext` before conversion:
+
+```go
+ctx.ReportOutputDir = "build/reports"
+metadata, doc, err := ctx.GatherResourcesFromAPI(csharpNamespaces)
+```
+
+Pulschema creates the directory if needed and replaces the files on each run. Use separate
+directories for concurrent conversions. `ctx.Report` also holds the result in memory. Reports
+reflect the provider's actual conversion options and exclude later edits to the generated schema.
+If conversion returns an error, the reports contain `errors` instead of partial mappings.
+`GatherResourcesFromAPI` also returns an error if it cannot write the reports.
+
+JSON version 1 lists each method and path under `operations`, with its `operationId`, status
+(`converted`, `excluded` or `skipped`), a reason for any gap, and `outputs`. Each output names
+an actual resource or invoke token and the local `types` reachable from its inputs and outputs.
+For example, `GET /v1/things/{id}` maps to both `cloud:things/v1:Thing` and
+`cloud:things/v1:getThing`. Shared types appear under each consumer; resource query parameters
+include only the branches mapped to that operation. A mapping does not imply that every OpenAPI
+field was preserved. Check `diagnostics` for conversion decisions, fallbacks and warnings.
 
 ## Development
 
