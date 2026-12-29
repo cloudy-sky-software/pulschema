@@ -93,7 +93,13 @@ an actual resource or invoke token and the local `types` reachable from its inpu
 For example, `GET /v1/things/{id}` maps to both `cloud:things/v1:Thing` and
 `cloud:things/v1:getThing`. Shared types appear under each consumer; resource query parameters
 include only the branches mapped to that operation. A mapping does not imply that every OpenAPI
-field was preserved. Check `diagnostics` for conversion decisions, fallbacks and warnings.
+field was preserved.
+
+**Diagnostics** lists generator events in emission order, even for excluded paths and types
+that do not appear in the chart. The JSON `diagnostics` array includes `level`, `code`,
+`message` and, for debug events, `verbosity`. The report includes all verbosity levels;
+`glog` flags still control console output. Repeated calls may log the same message. Provider
+and dependency logs are not collected. Conversion failures remain under `errors`.
 
 ## Development
 

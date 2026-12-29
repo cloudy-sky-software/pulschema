@@ -77,6 +77,7 @@ func TestConversionMappings(t *testing.T) {
 func TestReportHTML(t *testing.T) {
 	const attack = `</script><img src=x onerror=alert(1)>`
 	r := reports.NewConversionReport(attack)
+	r.Diagnostics = []reports.Diagnostic{{Code: attack, Level: "warning", Message: attack}}
 	r.Types = []reports.TypeOrigin{{Token: attack, Sources: []reports.Origin{{Kind: inlineKind, Location: attack}}}}
 	r.Operations = []reports.OperationReport{{Path: attack, Outputs: []reports.ConversionOutput{}}}
 	render := func() string {
@@ -104,6 +105,15 @@ func TestReportExclusions(t *testing.T) {
 	_, _, err = c.GatherResourcesFromAPI(map[string]string{})
 	require.NoError(t, err)
 	require.Len(t, c.Report.Operations, 4)
+	require.Len(t, c.Report.Diagnostics, 5)
+	first := c.Report.Diagnostics[0]
+	require.Equal(t, "exclusionRules", first.Code)
+	require.EqualValues(t, 1, first.Verbosity)
+	for _, event := range c.Report.Diagnostics[1:] {
+		require.Equal(t, "excludeOperation", event.Code)
+		require.Equal(t, "debug", event.Level)
+		require.EqualValues(t, 2, event.Verbosity)
+	}
 	for _, op := range c.Report.Operations {
 		require.Equal(t, "excluded", op.Status)
 		require.NotEmpty(t, op.Reason)
@@ -167,7 +177,7 @@ func TestProviderReportFiles(t *testing.T) {
 	require.Empty(t, ctx.Report.Errors)
 	require.Len(t, ctx.Report.Operations, 4)
 	require.NotEmpty(t, ctx.Report.Diagnostics)
-	require.Equal(t, "actionInvoke", ctx.Report.Diagnostics[0].Code)
+	require.Equal(t, "actionInvoke", ctx.Report.Diagnostics[len(ctx.Report.Diagnostics)-1].Code)
 	require.Equal(t, action, ctx.Report.Operations[3].Outputs[0].Token)
 	require.Equal(t, "invoke", ctx.Report.Operations[3].Outputs[0].Kind)
 
@@ -209,7 +219,10 @@ func TestReportSinkResetsBetweenConversions(t *testing.T) {
 		for _, d := range ctx.Report.Diagnostics {
 			counts[d.Code]++
 		}
-		require.Equal(t, map[string]int{"actionInvoke": 3, "emptyResponse": 1}, counts)
+		require.Equal(t, 3, counts["actionInvoke"])
+		require.Equal(t, 1, counts["emptyResponse"])
+		require.Equal(t, 1, counts["actionScan"])
+		require.Equal(t, 4, counts["processPath"])
 	}
 }
 
@@ -236,4 +249,35 @@ func TestInlineOriginsAndCollisions(t *testing.T) {
 	require.Equal(t, []reports.Origin{{Kind: inlineKind, Location: "#/components/schemas/page_links/properties/pages"}}, origins[prefix+"PageLinksPagesProperties"])
 	require.Equal(t, []reports.Origin{{Kind: inlineKind, Location: "#/components/responses/scans/content/application~1json/schema"}}, origins[prefix+"ListSecurityScansItems"])
 	require.NotContains(t, origins, prefix+"ListSecurityScans")
+}
+
+func TestGeneratorLogOrder(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromFile("../../internal/tests/testdata/inline_properties_openapi.yml")
+	require.NoError(t, err)
+	ctx := pkg.OpenAPIContext{Doc: *doc, ReportOutputDir: t.TempDir(), Pkg: &pschema.PackageSpec{
+		Name: testPackageName, Resources: map[string]pschema.ResourceSpec{}, Functions: map[string]pschema.FunctionSpec{}, Types: map[string]pschema.ComplexTypeSpec{},
+	}}
+	_, _, err = ctx.GatherResourcesFromAPI(map[string]string{})
+	require.NoError(t, err)
+	data, err := os.ReadFile(filepath.Join(ctx.ReportOutputDir, "conversion.json"))
+	require.NoError(t, err)
+	var result pkg.ConversionReport
+	require.NoError(t, json.Unmarshal(data, &result))
+	var codes []string
+	html, err := os.ReadFile(filepath.Join(ctx.ReportOutputDir, "conversion.html"))
+	require.NoError(t, err)
+	remaining := string(html)
+	for _, event := range result.Diagnostics {
+		codes = append(codes, event.Code)
+		var found bool
+		_, remaining, found = strings.Cut(remaining, `<code class="message">`+event.Message+`</code>`)
+		require.True(t, found, "HTML missing or reordered: %s", event.Message)
+	}
+	// Naming runs twice for the list operation; keep both events, but do not
+	// double-log the warning or the synthetic types removed during conversion.
+	const title = "resourceTitle"
+	const removed = "deleteSyntheticType"
+	require.Equal(t, []string{"processPath", title, "processPath", "parentPath", title, title, "saveEnum", "invalidAllOf", removed, removed, removed}, codes)
+	require.Equal(t, "warning", result.Diagnostics[7].Level)
+	require.EqualValues(t, 4, result.Diagnostics[8].Verbosity)
 }

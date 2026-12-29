@@ -4,7 +4,6 @@
 package reports
 
 import (
-	"cmp"
 	"maps"
 	"net/http"
 	"slices"
@@ -26,10 +25,7 @@ type ConversionReport struct {
 	Errors      []string          `json:"errors"`
 }
 
-type Diagnostic struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-}
+type Diagnostic = diagnostics.Event
 
 type OperationReport struct {
 	Method      string             `json:"method"`
@@ -51,10 +47,10 @@ func NewConversionReport(name string) *ConversionReport {
 	return &ConversionReport{Version: 1, Types: []TypeOrigin{}, Package: name, Operations: []OperationReport{}, Diagnostics: []Diagnostic{}, Errors: []string{}}
 }
 
-// Sink collects events without changing the version 1 report format.
+// Sink keeps all events in emission order, including repeated messages.
 func Sink(r *ConversionReport) func(diagnostics.Event) {
 	return func(event diagnostics.Event) {
-		r.Diagnostics = append(r.Diagnostics, Diagnostic{Code: event.Code, Message: event.Message})
+		r.Diagnostics = append(r.Diagnostics, event)
 	}
 }
 
@@ -105,9 +101,6 @@ func (o *Source) Finish(r *ConversionReport) {
 	for _, key := range slices.Sorted(maps.Keys(byEndpoint)) {
 		r.Operations = append(r.Operations, *byEndpoint[key])
 	}
-	slices.SortFunc(r.Diagnostics, func(a, b Diagnostic) int {
-		return cmp.Or(cmp.Compare(a.Code, b.Code), cmp.Compare(a.Message, b.Message))
-	})
 }
 
 func (o *Source) mapOutputs(token string, byEndpoint map[string]*OperationReport) {

@@ -17,11 +17,29 @@ section,details,.error{margin:16px 0;padding:20px 24px;background:#fff;border:1p
 .scroll{overflow:auto}.canvas{min-width:850px}.columns{padding:20px 0 6px;border-bottom:1px solid var(--line);margin-bottom:6px}.columns span:first-child{width:35%;text-align:right}.columns span:last-child{width:38%}#chart{width:100%}
 table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;min-width:750px}td,th{padding:13px 8px;vertical-align:top;border-bottom:1px solid var(--line)}th:first-child{width:31%}th:last-child{width:25%}tr:last-child td{border:0}tbody tr:hover{background:#f7fafc}code{font:13px/1.55 ui-monospace,Consolas,monospace}.source+.source{margin-top:9px}.source code{display:block;margin-top:4px}.consumer{padding:2px 0;color:var(--teal);border:0;background:none;text-align:left;font:13px/1.5 ui-monospace,monospace;display:block;overflow-wrap:anywhere}.consumer:hover{text-decoration:underline}#typePanel .hint{margin:5px 0 16px}.empty{padding-top:12px;color:var(--sub)}[hidden]{display:none!important}
 @media(max-width:720px){main{padding:18px 12px}section{padding:14px}input{width:100%}.controls{width:100%}.bar{gap:10px}nav{margin-bottom:12px}}
+.log{max-height:390px;overflow:auto;margin:12px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.log li{padding:9px 6px;display:grid;grid-template-columns:104px 155px 1fr;align-items:baseline;gap:8px;border-bottom:1px solid var(--line)}
+.log li[data-level="warning"]{background:#fffbf0}.log .badge{text-transform:uppercase;letter-spacing:.04em;font-size:11px;justify-self:start}
+.log .warning{background:#ffebba;color:#854907}.log .info{color:var(--teal);background:#def6ed}.log .note{color:var(--purple);background:#f0eafa}
+.log .message{white-space:pre-wrap}.log code:first-of-type{color:var(--sub)}.logTools{margin-top:14px}
+@media(max-width:720px){.log li{grid-template-columns:92px 1fr}.log .message{grid-column:1/-1}}
 </style></head>
 <body><main>
 <header><div><div class="kicker">Pulschema &nbsp; / &nbsp; Conversion report</div><h1>{{.Package}}</h1></div><div id="stats" class="hint"></div></header>
 {{range .Errors}}<p class="error">{{.}}</p>{{end}}
-{{if .Diagnostics}}<details><summary>Diagnostics ({{len .Diagnostics}})</summary>{{range .Diagnostics}}<p><code>{{.Code}}</code> · {{.Message}}</p>{{end}}</details>{{end}}
+{{if .Diagnostics}}
+<details id="diagnostics"><summary>Diagnostics ({{len .Diagnostics}})</summary>
+<div class="bar logTools" hidden id="logTools">
+  <div class="controls"><input id="logQuery" type="search" aria-label="Search diagnostics" placeholder="Search code or message">
+    <select id="logLevel" aria-label="Diagnostic level"><option value="">All levels</option><option value="warning">Warning</option><option value="info">Info</option><option value="debug">Debug</option><option value="note">Note</option></select>
+  </div><span class="hint" id="logCount" aria-live="polite"></span>
+</div>
+<p class="hint">All generator events in order, including verbose logs and unmapped operations.</p>
+<ol class="log" tabindex="0" aria-label="Generator events">
+{{range .Diagnostics}}<li data-level="{{.Level}}"><span class="badge {{.Level}}">{{.Level}}{{if .Verbosity}} · V{{.Verbosity}}{{end}}</span><code>{{.Code}}</code><code class="message">{{.Message}}</code></li>{{end}}
+</ol>
+</details>
+{{end}}
 {{if or .Operations .Types}}
 <nav aria-label="Report views"><button id="mapTab" aria-controls="mapPanel" aria-pressed="true">Mappings</button><button id="typeTab" aria-controls="typePanel" aria-pressed="false">Types · {{len .Types}}</button></nav>
 <div id="mapPanel">
@@ -59,6 +77,24 @@ function sankeyData(ops) {
   return {nodes, links};
 }
 const el = id => document.getElementById(id);
+if (el('diagnostics')) {
+  const events = [...document.querySelectorAll('.log li')];
+  const log = document.querySelector('.log');
+  function filterLog() {
+    const level = el('logLevel').value, query = el('logQuery').value.trim().toLowerCase();
+    let visible = 0;
+    for (const event of events) {
+      event.hidden = (!!level && event.dataset.level !== level) || !event.textContent.toLowerCase().includes(query);
+      if (!event.hidden) visible++;
+    }
+    log.scrollTop = 0;
+    el('logCount').textContent = visible+' of '+events.length+' events';
+  }
+  el('logTools').hidden = false;
+  el('logQuery').oninput = filterLog;
+  el('logLevel').onchange = filterLog;
+  filterLog();
+}
 const types = {{.Types}} || [];
 const mappings = [], uses = new Map();
 for (const op of operations) {

@@ -7,9 +7,10 @@ import "fmt"
 
 // Event is passed by value so each sink sees the original diagnostic.
 type Event struct {
-	Level   string
-	Code    string
-	Message string
+	Level     string `json:"level"`
+	Verbosity int32  `json:"verbosity,omitempty"`
+	Code      string `json:"code"`
+	Message   string `json:"message"`
 }
 
 const (
@@ -34,7 +35,15 @@ func (e *Engine) Register(sinks ...func(Event)) {
 }
 
 func (e Engine) Emitf(level, code, format string, args ...any) {
-	event := Event{Level: level, Code: code, Message: fmt.Sprintf(format, args...)}
+	e.send(Event{Level: level, Code: code, Message: fmt.Sprintf(format, args...)})
+}
+
+// Debugf records every trace in the report. Only the log sink applies -v.
+func (e Engine) Debugf(verbosity int32, code, format string, args ...any) {
+	e.send(Event{Level: Debug, Verbosity: verbosity, Code: code, Message: fmt.Sprintf(format, args...)})
+}
+
+func (e Engine) send(event Event) {
 	for _, sink := range e.sinks {
 		sink(event)
 	}

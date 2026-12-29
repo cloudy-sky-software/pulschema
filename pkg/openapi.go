@@ -13,8 +13,6 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/golang/glog"
-
 	"github.com/pkg/errors"
 
 	dotnetgen "github.com/pulumi/pulumi-dotnet/pulumi-language-dotnet/v3/codegen"
@@ -207,7 +205,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 	o.exclusionEvaluator = evaluator
 
 	if evaluator.Count() > 0 {
-		glog.V(1).Infof("Loaded %d exclusion rules", evaluator.Count())
+		o.diagnostics.Debugf(1, "exclusionRules", "Loaded %d exclusion rules", evaluator.Count())
 	}
 
 	o.resourceCRUDMap = make(map[string]*CRUDOperationsMap)
@@ -257,7 +255,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 		// Skip this entire path if ALL methods are excluded
 		allMethodsExcluded := len(methods) > 0 && allExcluded(o.exclusionEvaluator, methods, path)
 		if allMethodsExcluded {
-			glog.V(2).Infof("Excluding all methods for path %s", path)
+			o.diagnostics.Debugf(2, "excludeOperation", "Excluding all methods for path %s", path)
 			continue
 		}
 
@@ -265,17 +263,17 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 			csharpNamespaces[module] = moduleToPascalCase(module)
 		}
 
-		glog.V(3).Infof("Processing path %s as %s\n", path, currentPath)
+		o.diagnostics.Debugf(3, "processPath", "Processing path %s as %s", path, currentPath)
 
 		if pathItem.Get != nil {
 			if o.exclusionEvaluator.ShouldExclude("GET", path) {
-				glog.V(2).Infof("Excluding GET %s", path)
+				o.diagnostics.Debugf(2, "excludeOperation", "Excluding GET %s", path)
 				continue
 			}
 
 			contract.Assertf(pathItem.Get.OperationID != "", "operationId is missing for path GET %s", currentPath)
 
-			glog.V(3).Infof("GET: Parent path for %s is %s\n", currentPath, parentPath)
+			o.diagnostics.Debugf(3, "parentPath", "GET: Parent path for %s is %s", currentPath, parentPath)
 
 			// GET endpoints may not have a response body at all.
 			// For example, ad-hoc actions like restarting a VM or
@@ -328,7 +326,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 						setReadOperationMapping(funcTypeToken)
 					}
 				} else {
-					resourceName := getResourceTitleFromOperationID(pathItem.Get.OperationID, http.MethodGet, o.OperationIDsHaveTypeSpecNamespace)
+					resourceName := o.resourceTitle(pathItem.Get.OperationID, http.MethodGet)
 					resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 
 					// The resource needs to be read from the cloud provider API,
@@ -348,7 +346,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 
 			// Add the API operation as a list* function.
 			if resourceType.Type.Is(openapi3.TypeArray) || strings.Contains(strings.ToLower(pathItem.Get.OperationID), "list") {
-				funcName := "list" + getResourceTitleFromOperationID(pathItem.Get.OperationID, http.MethodGet, o.OperationIDsHaveTypeSpecNamespace)
+				funcName := "list" + o.resourceTitle(pathItem.Get.OperationID, http.MethodGet)
 				funcTypeToken := o.Pkg.Name + ":" + module + ":" + funcName
 				funcSpec, err := o.genListFunc(*pathItem, *respType.Schema, module, funcName)
 				if err != nil {
@@ -362,13 +360,13 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 
 		if pathItem.Patch != nil {
 			if o.exclusionEvaluator.ShouldExclude("PATCH", path) {
-				glog.V(2).Infof("Excluding PATCH %s", path)
+				o.diagnostics.Debugf(2, "excludeOperation", "Excluding PATCH %s", path)
 				continue
 			}
 
 			contract.Assertf(pathItem.Patch.OperationID != "", "operationId is missing for path PATCH %s", currentPath)
 
-			glog.V(3).Infof("PATCH: Parent path for %s is %s\n", currentPath, parentPath)
+			o.diagnostics.Debugf(3, "parentPath", "PATCH: Parent path for %s is %s", currentPath, parentPath)
 
 			jsonReq := pathItem.Patch.RequestBody.Value.Content.Get(jsonMimeType)
 			if jsonReq == nil {
@@ -410,11 +408,11 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 				// a path param.
 				var resourceName string
 				if strings.HasSuffix(currentPath, "}") && parentPathItem != nil {
-					resourceName = getResourceTitleFromParentPath(parentPathItem, o.OperationIDsHaveTypeSpecNamespace)
+					resourceName = o.getResourceTitleFromParentPath(parentPathItem)
 				}
 
 				if resourceName == "" {
-					resourceName = getResourceTitleFromOperationID(pathItem.Patch.OperationID, http.MethodPatch, o.OperationIDsHaveTypeSpecNamespace)
+					resourceName = o.resourceTitle(pathItem.Patch.OperationID, http.MethodPatch)
 				}
 
 				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
@@ -425,13 +423,13 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 
 		if pathItem.Put != nil {
 			if o.exclusionEvaluator.ShouldExclude("PUT", path) {
-				glog.V(2).Infof("Excluding PUT %s", path)
+				o.diagnostics.Debugf(2, "excludeOperation", "Excluding PUT %s", path)
 				continue
 			}
 
 			contract.Assertf(pathItem.Put.OperationID != "", "operationId is missing for path PUT %s", currentPath)
 
-			glog.V(3).Infof("PUT: Parent path for %s is %s\n", currentPath, parentPath)
+			o.diagnostics.Debugf(3, "parentPath", "PUT: Parent path for %s is %s", currentPath, parentPath)
 
 			var jsonReq *openapi3.MediaType
 			if pathItem.Put.RequestBody != nil {
@@ -468,7 +466,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 					setPutOperationMapping(t)
 				}
 			} else {
-				resourceName := getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, o.OperationIDsHaveTypeSpecNamespace)
+				resourceName := o.resourceTitle(pathItem.Put.OperationID, http.MethodPut)
 				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setPutOperationMapping(typeToken)
@@ -477,13 +475,13 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 
 		if pathItem.Delete != nil {
 			if o.exclusionEvaluator.ShouldExclude("DELETE", path) {
-				glog.V(2).Infof("Excluding DELETE %s", path)
+				o.diagnostics.Debugf(2, "excludeOperation", "Excluding DELETE %s", path)
 				continue
 			}
 
 			contract.Assertf(pathItem.Delete.OperationID != "", "operationId is missing for path DELETE %s", currentPath)
 
-			glog.V(3).Infof("DELETE: Parent path for %s is %s\n", currentPath, parentPath)
+			o.diagnostics.Debugf(3, "parentPath", "DELETE: Parent path for %s is %s", currentPath, parentPath)
 
 			setDeleteOperationMapping := func(tok string) {
 				if existing, ok := o.resourceCRUDMap[tok]; ok {
@@ -516,13 +514,13 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 						setDeleteOperationMapping(t)
 					}
 				} else {
-					resourceName := getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
+					resourceName := o.resourceTitle(pathItem.Delete.OperationID, http.MethodDelete)
 					resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 					setDeleteOperationMapping(typeToken)
 				}
 			} else {
-				resourceName := getResourceTitleFromOperationID(pathItem.Delete.OperationID, http.MethodDelete, o.OperationIDsHaveTypeSpecNamespace)
+				resourceName := o.resourceTitle(pathItem.Delete.OperationID, http.MethodDelete)
 				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setDeleteOperationMapping(typeToken)
@@ -534,7 +532,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 		}
 
 		if o.exclusionEvaluator.ShouldExclude("POST", path) {
-			glog.V(2).Infof("Excluding POST %s", path)
+			o.diagnostics.Debugf(2, "excludeOperation", "Excluding POST %s", path)
 			continue
 		}
 
@@ -620,11 +618,11 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 		var resourceName string
 		var parameters openapi3.Parameters
 		if pathItem.Post != nil {
-			resourceName = getResourceTitleFromOperationID(pathItem.Post.OperationID, http.MethodPost, o.OperationIDsHaveTypeSpecNamespace)
+			resourceName = o.resourceTitle(pathItem.Post.OperationID, http.MethodPost)
 			resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 			parameters = mergeParameters(pathItem.Parameters, pathItem.Post.Parameters)
 		} else if pathItem.Put != nil {
-			resourceName = getResourceTitleFromOperationID(pathItem.Put.OperationID, http.MethodPut, o.OperationIDsHaveTypeSpecNamespace)
+			resourceName = o.resourceTitle(pathItem.Put.OperationID, http.MethodPut)
 			resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
 			parameters = mergeParameters(pathItem.Parameters, pathItem.Put.Parameters)
 		}
@@ -640,7 +638,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 	}
 
 	if o.ProcessMutationOnlyResourcesAsInvokes != nil && *o.ProcessMutationOnlyResourcesAsInvokes {
-		glog.Info("Will look for and convert mutation-only resource type tokens as invokes...")
+		o.diagnostics.Emitf(diagnostics.Info, "actionScan", "Will look for and convert mutation-only resource type tokens as invokes...")
 		o.processActionInvokes()
 	}
 
@@ -697,7 +695,7 @@ func (o *OpenAPIContext) genListFunc(pathItem openapi3.PathItem, returnTypeSchem
 		sdkToAPINameMap:   o.sdkToAPINameMap,
 		apiToSDKNameMap:   o.apiToSDKNameMap,
 		pathParamMap:      o.pathParamNameMap,
-		resourceName:      getResourceTitleFromOperationID(pathItem.Get.OperationID, http.MethodGet, o.OperationIDsHaveTypeSpecNamespace),
+		resourceName:      o.resourceTitle(pathItem.Get.OperationID, http.MethodGet),
 	}
 
 	requiredInputs := codegen.NewStringSet()
@@ -807,7 +805,7 @@ func (o *OpenAPIContext) genGetFunc(pathItem openapi3.PathItem, returnTypeSchema
 		sdkToAPINameMap:   o.sdkToAPINameMap,
 		apiToSDKNameMap:   o.apiToSDKNameMap,
 		pathParamMap:      o.pathParamNameMap,
-		resourceName:      getResourceTitleFromOperationID(pathItem.Get.OperationID, http.MethodGet, o.OperationIDsHaveTypeSpecNamespace),
+		resourceName:      o.resourceTitle(pathItem.Get.OperationID, http.MethodGet),
 	}
 
 	requiredInputs := codegen.NewStringSet()
@@ -1237,7 +1235,7 @@ func (o *OpenAPIContext) gatherResourceProperties(resourceName string, requestBo
 			}
 
 			if newlyAddedTypes.Has(t.Ref) {
-				glog.V(4).Infof("Deleting synthetic type %s generated from allOf definition for request body %s", refTypeTok, parentName)
+				o.diagnostics.Debugf(4, "deleteSyntheticType", "Deleting synthetic type %s generated from allOf definition for request body %s", refTypeTok, parentName)
 				pkgCtx.visitedTypes.Delete(refTypeTok)
 				delete(pkgCtx.pkg.Types, refTypeTok)
 				pkgCtx.origins.Forget(refTypeTok)
@@ -1551,7 +1549,7 @@ func (ctx *resourceContext) convertPropertyType(parentName string, propSchema op
 				return nil, false, errors.Wrapf(err, "generating array item type (parentName: %s)", parentName)
 			}
 		} else {
-			ctx.diagnostics.Emitf(diagnostics.Debug, "arrayFallback",
+			ctx.diagnostics.Debugf(3, "arrayFallback",
 				"Array item type not specified for %s. Falling back to string items.", parentName)
 			elementType = &pschema.TypeSpec{Type: openapi3.TypeString}
 		}
@@ -1736,7 +1734,7 @@ func (ctx *resourceContext) genPropertiesFromAllOf(parentName string, allOf open
 		// Only delete type refs newly added from this
 		// allOf definition.
 		if newlyAddedTypes.Has(t.Ref) {
-			glog.V(4).Infof("Deleting synthetic type %s generated from allOf definition for %s", refTypeTok, parentName)
+			ctx.diagnostics.Debugf(4, "deleteSyntheticType", "Deleting synthetic type %s generated from allOf definition for %s", refTypeTok, parentName)
 			ctx.visitedTypes.Delete(refTypeTok)
 			delete(ctx.pkg.Types, refTypeTok)
 			ctx.origins.Forget(refTypeTok)
@@ -1746,7 +1744,7 @@ func (ctx *resourceContext) genPropertiesFromAllOf(parentName string, allOf open
 	return properties, requiredSpecs, nil
 }
 
-func getStringEnumValues(enumName string, rawEnumValues []any, extensions map[string]any) ([]pschema.EnumValueSpec, codegen.StringSet) {
+func (ctx *resourceContext) getStringEnumValues(enumName string, rawEnumValues []any, extensions map[string]any) ([]pschema.EnumValueSpec, codegen.StringSet) {
 	enums := make([]pschema.EnumValueSpec, 0, len(rawEnumValues))
 	names := codegen.NewStringSet()
 	hasEnumVarNames := false
@@ -1762,7 +1760,7 @@ func getStringEnumValues(enumName string, rawEnumValues []any, extensions map[st
 				extensionVarNames = append(extensionVarNames, s)
 			}
 
-			glog.Infof("Using enum var names from extension %s: %v", extensionEnumVarNames, extensionVarNames)
+			ctx.diagnostics.Emitf(diagnostics.Info, "enumNames", "Using enum var names from extension %s: %v", extensionEnumVarNames, extensionVarNames)
 		}
 	}
 
@@ -1798,7 +1796,7 @@ func getStringEnumValues(enumName string, rawEnumValues []any, extensions map[st
 	return enums, names
 }
 
-func getIntegerEnumValues(rawEnumValues []any, extensions map[string]any) ([]pschema.EnumValueSpec, codegen.StringSet) {
+func (ctx *resourceContext) getIntegerEnumValues(rawEnumValues []any, extensions map[string]any) ([]pschema.EnumValueSpec, codegen.StringSet) {
 	enums := make([]pschema.EnumValueSpec, 0, len(rawEnumValues))
 	names := codegen.NewStringSet()
 	hasEnumVarNames := false
@@ -1814,7 +1812,7 @@ func getIntegerEnumValues(rawEnumValues []any, extensions map[string]any) ([]psc
 				extensionVarNames = append(extensionVarNames, s)
 			}
 
-			glog.Infof("Using enum var names from extension %s: %v", extensionEnumVarNames, extensionVarNames)
+			ctx.diagnostics.Emitf(diagnostics.Info, "enumNames", "Using enum var names from extension %s: %v", extensionEnumVarNames, extensionVarNames)
 		}
 	}
 
@@ -1857,9 +1855,9 @@ func (ctx *resourceContext) genEnumType(enumName string, propSchema openapi3.Sch
 
 	switch {
 	case propSchema.Type.Includes(openapi3.TypeString):
-		enumSpec.Enum, names = getStringEnumValues(enumName, propSchema.Enum, propSchema.Extensions)
+		enumSpec.Enum, names = ctx.getStringEnumValues(enumName, propSchema.Enum, propSchema.Extensions)
 	case propSchema.Type.Includes(openapi3.TypeInteger):
-		enumSpec.Enum, names = getIntegerEnumValues(propSchema.Enum, propSchema.Extensions)
+		enumSpec.Enum, names = ctx.getIntegerEnumValues(propSchema.Enum, propSchema.Extensions)
 	default:
 		return nil, errors.Errorf("cannot handle enum values of type %s", propSchema.Type)
 	}
@@ -1902,7 +1900,7 @@ func (ctx *resourceContext) genEnumType(enumName string, propSchema openapi3.Sch
 		}, nil
 	}
 
-	glog.Infof("Saving enum type %s", tok)
+	ctx.diagnostics.Emitf(diagnostics.Info, "saveEnum", "Saving enum type %s", tok)
 	ctx.pkg.Types[tok] = *enumSpec
 
 	return &pschema.TypeSpec{
