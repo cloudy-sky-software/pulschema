@@ -23,7 +23,7 @@ small{font-size:14px;color:#4b6077}strong{color:#116d66}code{font-size:14px}summ
 <section><table><thead><tr><th>Endpoint</th><th>Schema output</th><th>Referenced types</th></tr></thead><tbody>
 {{range .Operations}}<tr><td><code>{{.Method}} {{.Path}}</code><br><small>{{.OperationID}}</small></td><td>{{range .Outputs}}<div><strong>{{.Kind}}</strong> <code>{{.Token}}</code></div>{{else}}{{.Status}} · {{.Reason}}{{end}}</td><td>{{range .Outputs}}<div><small>{{.Token}}</small>{{range .Types}}<br><code>{{.}}</code>{{else}} —{{end}}</div>{{end}}</td></tr>{{end}}
 </tbody></table></section>
-<script nonce="{{.Nonce}}" src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js" integrity="sha384-F07Cpw5v8spSU0H113F33m2NQQ/o6GqPTnTjf45ssG4Q6q58ZwhxBiQtIaqvnSpR" crossorigin="anonymous"></script>
+<script nonce="{{.Nonce}}" src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js" integrity="sha384-C2iskrW/uPW46KzOjrvJIQo4YkV8lkD+QS0CrDN18IIPIpT/g2USu8bTP3nvmIAD" crossorigin="anonymous"></script>
 <script nonce="{{.Nonce}}">
 const operations = {{.Operations}};
 function sankeyData(ops) {
