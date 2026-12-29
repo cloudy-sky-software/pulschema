@@ -89,6 +89,7 @@ func mergeParameters(common, op openapi3.Parameters) openapi3.Parameters {
 // params are required.
 func (o *OpenAPIContext) genQueryParamsType(module, typeName string, params openapi3.Parameters) (*pschema.TypeSpec, bool, error) {
 	ctx := &resourceContext{
+		origins:           o.origins,
 		diagnostics:       o.diagnostics,
 		mod:               module,
 		pkg:               o.Pkg,
@@ -160,6 +161,7 @@ func (o *OpenAPIContext) genQueryParamsType(module, typeName string, params open
 	}
 
 	tok := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, typeName)
+	o.origins.Generated(tok)
 	o.Pkg.Types[tok] = pschema.ComplexTypeSpec{
 		ObjectTypeSpec: pschema.ObjectTypeSpec{
 			Description: "Query params for the API request.",
@@ -265,6 +267,7 @@ func (o *OpenAPIContext) addQueryParamsToResources() error {
 		if o.queryWrappers != nil {
 			o.queryWrappers[typeTok] = true
 		}
+		o.origins.Generated(typeTok)
 		o.Pkg.Types[typeTok] = pschema.ComplexTypeSpec{
 			ObjectTypeSpec: pschema.ObjectTypeSpec{
 				Description: "Query params for each of the operations of the resource.",

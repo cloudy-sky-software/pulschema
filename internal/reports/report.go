@@ -21,6 +21,7 @@ type ConversionReport struct {
 	Version     int               `json:"version"`
 	Package     string            `json:"package"`
 	Operations  []OperationReport `json:"operations"`
+	Types       []TypeOrigin      `json:"types"`
 	Diagnostics []Diagnostic      `json:"diagnostics"`
 	Errors      []string          `json:"errors"`
 }
@@ -47,7 +48,7 @@ type ConversionOutput struct {
 }
 
 func NewConversionReport(name string) *ConversionReport {
-	return &ConversionReport{Version: 1, Package: name, Operations: []OperationReport{}, Diagnostics: []Diagnostic{}, Errors: []string{}}
+	return &ConversionReport{Version: 1, Types: []TypeOrigin{}, Package: name, Operations: []OperationReport{}, Diagnostics: []Diagnostic{}, Errors: []string{}}
 }
 
 // Sink collects events without changing the version 1 report format.

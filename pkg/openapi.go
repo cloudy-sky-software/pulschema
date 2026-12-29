@@ -127,6 +127,7 @@ type OpenAPIContext struct {
 	resourceCRUDMap map[string]*CRUDOperationsMap
 	// queryWrappers tracks generated per-operation containers only when reporting.
 	queryWrappers map[string]bool
+	origins       *reports.Origins
 	// exclusionEvaluator evaluates which endpoints should
 	// be excluded.
 	exclusionEvaluator *exclusions.ExclusionEvaluator
@@ -180,6 +181,8 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 	}
 	o.diagnostics = diagnostics.Engine{}
 	o.diagnostics.Register(diagnostics.Glog, reports.Sink(o.Report))
+	o.origins = reports.IndexOrigins(&o.Doc)
+	defer func() { o.origins = nil }()
 	o.queryWrappers = map[string]bool{}
 	metadata, doc, err := o.gatherResourcesFromAPI(csharpNamespaces)
 	if err != nil {
@@ -675,6 +678,7 @@ func (o *OpenAPIContext) finishReport() {
 		}
 	}
 	source.Finish(o.Report)
+	o.Report.Types = o.origins.Final(o.Pkg.Types)
 }
 
 // genListFunc returns a function spec for a GET API endpoint that returns a list of objects.
@@ -684,6 +688,7 @@ func (o *OpenAPIContext) finishReport() {
 func (o *OpenAPIContext) genListFunc(pathItem openapi3.PathItem, returnTypeSchema openapi3.SchemaRef, module, funcName string) (*pschema.FunctionSpec, error) {
 	parentName := ToPascalCase(funcName)
 	funcPkgCtx := &resourceContext{
+		origins:           o.origins,
 		diagnostics:       o.diagnostics,
 		mod:               module,
 		pkg:               o.Pkg,
@@ -756,6 +761,7 @@ func (o *OpenAPIContext) genListFunc(pathItem openapi3.PathItem, returnTypeSchem
 			funcPkgCtx.pkg.Types[newTypeTok] = outputType
 
 			delete(funcPkgCtx.pkg.Types, actualTypeTok)
+			o.origins.Rename(actualTypeTok, newTypeTok)
 
 			outputPropType.Ref = typesSchemaRefPrefix + newTypeTok
 		}
@@ -792,6 +798,7 @@ func (o *OpenAPIContext) genListFunc(pathItem openapi3.PathItem, returnTypeSchem
 func (o *OpenAPIContext) genGetFunc(pathItem openapi3.PathItem, returnTypeSchema openapi3.SchemaRef, module, funcName string) pschema.FunctionSpec {
 	parentName := ToPascalCase(funcName)
 	funcPkgCtx := &resourceContext{
+		origins:           o.origins,
 		diagnostics:       o.diagnostics,
 		mod:               module,
 		pkg:               o.Pkg,
@@ -966,6 +973,7 @@ func (o *OpenAPIContext) gatherResource(
 // based on its API schema. Returns the Pulumi type token for the newly-added resource.
 func (o *OpenAPIContext) gatherResourceProperties(resourceName string, requestBodySchema openapi3.Schema, responseBodySchema *openapi3.Schema, apiPath, module string) (*string, error) {
 	pkgCtx := &resourceContext{
+		origins:           o.origins,
 		diagnostics:       o.diagnostics,
 		mod:               module,
 		pkg:               o.Pkg,
@@ -1232,6 +1240,7 @@ func (o *OpenAPIContext) gatherResourceProperties(resourceName string, requestBo
 				glog.V(4).Infof("Deleting synthetic type %s generated from allOf definition for request body %s", refTypeTok, parentName)
 				pkgCtx.visitedTypes.Delete(refTypeTok)
 				delete(pkgCtx.pkg.Types, refTypeTok)
+				pkgCtx.origins.Forget(refTypeTok)
 			}
 		}
 	}
@@ -1329,6 +1338,16 @@ func (ctx *resourceContext) collidesWithComponentSchema(typName string) bool {
 // a flag that indicates if the type ref was previously
 // encountered.
 func (ctx *resourceContext) propertyTypeSpec(parentName string, propSchema openapi3.SchemaRef) (*pschema.TypeSpec, bool, error) {
+	spec, added, err := ctx.convertPropertyType(parentName, propSchema)
+	if err == nil && spec != nil {
+		if tok, ok := strings.CutPrefix(spec.Ref, typesSchemaRefPrefix); ok {
+			ctx.origins.Observe(tok, propSchema)
+		}
+	}
+	return spec, added, err
+}
+
+func (ctx *resourceContext) convertPropertyType(parentName string, propSchema openapi3.SchemaRef) (*pschema.TypeSpec, bool, error) {
 	// References to other type definitions as long as the type is not an array.
 	// Arrays and enums will be handled later in this method.
 	if propSchema.Ref != "" && !propSchema.Value.Type.Includes(openapi3.TypeArray) && len(propSchema.Value.Enum) == 0 {
@@ -1566,6 +1585,7 @@ func (ctx *resourceContext) genAdditionalPropertiesTypeSpec(parentName, sdkName,
 
 	typName := parentName + ToPascalCase(sdkName) + "Properties"
 	tok := fmt.Sprintf("%s:%s:%s", ctx.pkg.Name, ctx.mod, typName)
+	ctx.origins.Observe(tok, typeSchema)
 	ctx.pkg.Types[tok] = pschema.ComplexTypeSpec{
 		ObjectTypeSpec: pschema.ObjectTypeSpec{
 			Description: description,
@@ -1719,6 +1739,7 @@ func (ctx *resourceContext) genPropertiesFromAllOf(parentName string, allOf open
 			glog.V(4).Infof("Deleting synthetic type %s generated from allOf definition for %s", refTypeTok, parentName)
 			ctx.visitedTypes.Delete(refTypeTok)
 			delete(ctx.pkg.Types, refTypeTok)
+			ctx.origins.Forget(refTypeTok)
 		}
 	}
 

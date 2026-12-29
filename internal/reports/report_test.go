@@ -21,11 +21,16 @@ import (
 	"github.com/cloudy-sky-software/pulschema/pkg/exclusions"
 )
 
+const (
+	testPackageName = "cloud"
+	inlineKind      = "inline"
+)
+
 func TestConversionMappings(t *testing.T) {
 	doc, err := openapi3.NewLoader().LoadFromFile("../../pkg/testdata/query_params_openapi.yml")
 	require.NoError(t, err)
 	doc.Paths.Value("/v1/things").Head = &openapi3.Operation{OperationID: "headThings"}
-	spec := &pschema.PackageSpec{Name: "cloud", Resources: map[string]pschema.ResourceSpec{}, Functions: map[string]pschema.FunctionSpec{}, Types: map[string]pschema.ComplexTypeSpec{}}
+	spec := &pschema.PackageSpec{Name: testPackageName, Resources: map[string]pschema.ResourceSpec{}, Functions: map[string]pschema.FunctionSpec{}, Types: map[string]pschema.ComplexTypeSpec{}}
 	report := &pkg.ConversionReport{}
 	c := pkg.OpenAPIContext{Doc: *doc, Pkg: spec, Report: report, ReportOutputDir: t.TempDir()}
 	_, _, err = c.GatherResourcesFromAPI(map[string]string{})
@@ -49,6 +54,11 @@ func TestConversionMappings(t *testing.T) {
 	require.Equal(t, "skipped", ops["headThings"].Status)
 	require.Empty(t, ops["headThings"].Outputs)
 	const prefix = "cloud:things/v1:"
+	origins := originsByToken(report)
+	require.Len(t, origins, len(spec.Types))
+	require.Equal(t, []reports.Origin{{Kind: "component", Location: "#/components/schemas/thing"}}, origins[prefix+"Thing"])
+	require.Equal(t, []reports.Origin{{Kind: "generated"}}, origins[prefix+"ThingQueryParams"])
+	require.Equal(t, []reports.Origin{{Kind: inlineKind, Location: "#/paths/~1v1~1things/get/parameters/1/schema"}}, origins[prefix+"ListThingsQueryParamsSort"])
 	get := ops["getThing"].Outputs
 	require.Len(t, get, 2)
 	require.Equal(t, reports.ConversionOutput{"resource", prefix + "Thing", []string{prefix + "ThingQueryParams", prefix + "ThingReadQueryParams"}}, get[0])
@@ -67,6 +77,7 @@ func TestConversionMappings(t *testing.T) {
 func TestReportHTML(t *testing.T) {
 	const attack = `</script><img src=x onerror=alert(1)>`
 	r := reports.NewConversionReport(attack)
+	r.Types = []reports.TypeOrigin{{Token: attack, Sources: []reports.Origin{{Kind: inlineKind, Location: attack}}}}
 	r.Operations = []reports.OperationReport{{Path: attack, Outputs: []reports.ConversionOutput{}}}
 	render := func() string {
 		var b bytes.Buffer
@@ -88,7 +99,7 @@ func TestReportHTML(t *testing.T) {
 func TestReportExclusions(t *testing.T) {
 	doc, err := openapi3.NewLoader().LoadFromFile("../../pkg/testdata/action_invokes.yml")
 	require.NoError(t, err)
-	spec := &pschema.PackageSpec{Name: "cloud"}
+	spec := &pschema.PackageSpec{Name: testPackageName}
 	c := pkg.OpenAPIContext{Doc: *doc, Pkg: spec, ReportOutputDir: t.TempDir(), ExcludedPaths: doc.Paths.InMatchingOrder()}
 	_, _, err = c.GatherResourcesFromAPI(map[string]string{})
 	require.NoError(t, err)
@@ -116,16 +127,16 @@ func checkSankeyPaths(t *testing.T, r *pkg.ConversionReport) {
  const assert = require('node:assert/strict');
  for (const page of [operations, operations.filter(op => op.method === 'GET')]) {
    const {nodes, links} = sankeyData(page);
-   const next = node => links.filter(e => e.source === node.id).map(e => nodes.get(e.target));
-   for (const op of page) {
-     const start = [...nodes.values()].find(n => n.name === op.method+' '+op.path);
-     const outputs = start ? next(start) : [];
-     assert.equal(outputs.length, op.outputs.length);
-     for (const expected of op.outputs) {
-       const output = outputs.find(n => n.query === expected.token);
-       assert.deepEqual(next(output).map(n => n.name).sort(), expected.types);
-     }
-   }
+   const expected = page.flatMap(op=>op.outputs.map(out=>[out.kind,out.token,op.method+' '+op.path]));
+   const actual = links.map(link=>{
+     const from = nodes.get(link.source), to = nodes.get(link.target);
+     assert.equal(from.depth, 0);
+     assert.equal(to.depth, 1);
+     return [from.kind, from.name, to.name];
+   });
+   assert.deepEqual(actual.sort(), expected.sort());
+   assert.equal(nodes.size, new Set(links.flatMap(l=>[l.source,l.target])).size);
+   assert.equal([...nodes.values()].filter(n=>n.name==='cloud:things/v1:Thing').length,1);
  }
  `)
 	out, err := cmd.CombinedOutput()
@@ -200,4 +211,29 @@ func TestReportSinkResetsBetweenConversions(t *testing.T) {
 		}
 		require.Equal(t, map[string]int{"actionInvoke": 3, "emptyResponse": 1}, counts)
 	}
+}
+
+func originsByToken(r *pkg.ConversionReport) map[string][]reports.Origin {
+	result := map[string][]reports.Origin{}
+	for _, typ := range r.Types {
+		result[typ.Token] = typ.Sources
+	}
+	return result
+}
+
+func TestInlineOriginsAndCollisions(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromFile("../../internal/tests/testdata/inline_properties_openapi.yml")
+	require.NoError(t, err)
+	spec := &pschema.PackageSpec{Name: testPackageName, Resources: map[string]pschema.ResourceSpec{}, Functions: map[string]pschema.FunctionSpec{}, Types: map[string]pschema.ComplexTypeSpec{"cloud:index:Existing": {}}}
+	ctx := pkg.OpenAPIContext{Doc: *doc, Pkg: spec, ReportOutputDir: t.TempDir()}
+	_, _, err = ctx.GatherResourcesFromAPI(map[string]string{})
+	require.NoError(t, err)
+	origins := originsByToken(ctx.Report)
+	require.Len(t, origins, len(spec.Types))
+	const prefix = "cloud:security/v2:"
+	require.Equal(t, []reports.Origin{{Kind: "unknown"}}, origins["cloud:index:Existing"])
+	require.Equal(t, []reports.Origin{{Kind: "component", Location: "#/components/schemas/meta_properties"}, {Kind: inlineKind, Location: "#/components/schemas/suppressed_resource_root/properties/meta"}}, origins[prefix+"MetaProperties"])
+	require.Equal(t, []reports.Origin{{Kind: inlineKind, Location: "#/components/schemas/page_links/properties/pages"}}, origins[prefix+"PageLinksPagesProperties"])
+	require.Equal(t, []reports.Origin{{Kind: inlineKind, Location: "#/components/responses/scans/content/application~1json/schema"}}, origins[prefix+"ListSecurityScansItems"])
+	require.NotContains(t, origins, prefix+"ListSecurityScans")
 }
