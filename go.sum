@@ -249,6 +249,8 @@ github.com/pulumi/pulumi-dotnet/pulumi-language-dotnet/v3 v3.122.1 h1:fVdky/PsAB
 github.com/pulumi/pulumi-dotnet/pulumi-language-dotnet/v3 v3.122.1/go.mod h1:d5+8jDj5HUEUFZbJeQKWQvOPVzVqk06a1U2+jkgZmK4=
 github.com/pulumi/pulumi-dotnet/pulumi-language-dotnet/v3 v3.122.2 h1:Yju82l5wXk4JtfcaE86vxkcSuVaWMoZoaWJoIu1JKnA=
 github.com/pulumi/pulumi-dotnet/pulumi-language-dotnet/v3 v3.122.2/go.mod h1:SpG1fTG01yGEKh5SCgkos/S4ZAVri2ugfSThbNvTTao=
+github.com/pulumi/pulumi-dotnet/pulumi-language-dotnet/v3 v3.122.3 h1:7eobjxzXBPYzxi61G8MM+jk92/QY+gsCjh7keiYT8Z4=
+github.com/pulumi/pulumi-dotnet/pulumi-language-dotnet/v3 v3.122.3/go.mod h1:mZsbKa0GNK0ZBjDDhTwMf2HXBgaXtElrBcy25l9vRxo=
 github.com/pulumi/pulumi/pkg/v3 v3.282.0 h1:RgvnHCred+R0WlzsvmnUliAau832HhatjPKfvUlqKVg=
 github.com/pulumi/pulumi/pkg/v3 v3.282.0/go.mod h1:R+teHXvg84UZ8Qc4wLMKBqC7bn8e7PCHGscuu/8hVZQ=
 github.com/pulumi/pulumi/pkg/v3 v3.283.0 h1:BeI/YhF0gBSs6EQG5C1oG6CGHdDQUQLb8C5yE3s4xQY=
@@ -378,6 +380,8 @@ golang.org/x/crypto v0.0.0-20191011191535-87dc89f01550/go.mod h1:yigFU9vqHzYiE8U
 golang.org/x/crypto v0.0.0-20200622213623-75b288015ac9/go.mod h1:LzIPMQfyMNhhGPhUkYOs5KpL4U8rLKemX1yGLhDgUto=
 golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=
 golang.org/x/crypto v0.59.0/go.mod h1:veDyUwATGs3c+vN3VfTbzViMGXeTBk3WyhBOkn+F/4U=
+golang.org/x/crypto v0.60.0 h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=
+golang.org/x/crypto v0.60.0/go.mod h1:NhOHI5RBk/SM9yMD4GtHS6kNo+dnvAWYDXffMinM6+U=
 golang.org/x/lint v0.0.0-20200302205851-738671d3881b/go.mod h1:3xt1FjdF8hUf6vQPIChWIBhFzV8gjjsPE/fR3IyQdNY=
 golang.org/x/mod v0.1.1-0.20191105210325-c90efee705ee/go.mod h1:QqPTAvyqsEbceGzBzNggFXnrqF1CaUcvgkdR5Ot7KZg=
 golang.org/x/mod v0.2.0/go.mod h1:s0Qsj1ACt9ePp/hMypM3fl4fZqREWJwdYDEqhRiZZUA=
@@ -391,6 +395,8 @@ golang.org/x/net v0.0.0-20200421231249-e086a090c8fd/go.mod h1:qpuaurCH72eLCgpAm/
 golang.org/x/net v0.0.0-20201021035429-f5854403a974/go.mod h1:sp8m0HH+o8qH0wwXwYZr8TS3Oi6o0r6Gce1SSxlDquU=
 golang.org/x/net v0.62.0 h1:18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=
 golang.org/x/net v0.62.0/go.mod h1:WgDCOTH8iwtB66T4/GfI94AHo/hhdb7Hah9NDseQfiI=
+golang.org/x/net v0.64.0 h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM=
+golang.org/x/net v0.64.0/go.mod h1:gOcQcV4PHo2QhD63hJ2d6hB5KrznRWNqYXmFsfIVSWc=
 golang.org/x/sync v0.0.0-20190423024810-112230192c58/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
 golang.org/x/sync v0.0.0-20190911185100-cd5d95a43a6e/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
 golang.org/x/sync v0.0.0-20201020160332-67f06af15bc9/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
