@@ -267,7 +267,7 @@ func (o *OpenAPIContext) addQueryParamsToResources() error {
 		}
 
 		typeTok := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName+"QueryParams")
-		if o.Report != nil {
+		if o.queryWrappers != nil {
 			o.queryWrappers[typeTok] = true
 		}
 		o.Pkg.Types[typeTok] = pschema.ComplexTypeSpec{

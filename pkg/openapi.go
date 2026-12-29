@@ -48,13 +48,16 @@ var versionRegex = regexp.MustCompile("v[0-9]+[a-z0-9]*")
 // with no response schema. Do not mutate.
 var defaultEmptySchemaDoNotMutate = openapi3.NewSchema()
 
-// ConversionReport is the optional output of GatherResourcesFromAPI.
+// ConversionReport is the diagnostic output of GatherResourcesFromAPI.
 type ConversionReport = reports.ConversionReport
 
 // OpenAPIContext represents an OpenAPI spec from which a Pulumi package
 // spec can be extracted.
 type OpenAPIContext struct {
-	// Report optionally receives conversion diagnostics and final schema mappings.
+	// ReportOutputDir receives conversion.json and conversion.html. An empty
+	// value defaults to reports/ relative to the working directory.
+	ReportOutputDir string
+	// Report contains the latest conversion diagnostics and schema mappings.
 	Report *ConversionReport
 	// Doc is the parsed, validated OpenAPI spec.
 	Doc openapi3.T
@@ -153,7 +156,8 @@ func (d *duplicateEnumError) Error() string {
 	return d.msg
 }
 
-// GatherResourcesFromAPI gathers resources from API endpoints.
+// GatherResourcesFromAPI gathers resources from API endpoints and writes
+// JSON and HTML conversion reports to ReportOutputDir (default: reports/).
 // The goal is to extract resources and map their corresponding CRUD
 // operations.
 //
@@ -166,10 +170,28 @@ func (d *duplicateEnumError) Error() string {
 //     which properties can be patched when changes are detected in Diff() vs.
 //     which ones will force a resource replacement.
 func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]string) (*ProviderMetadata, openapi3.T, error) {
-	if o.Report != nil {
+	if o.Report == nil {
+		o.Report = reports.NewConversionReport(o.Pkg.Name)
+	} else {
 		*o.Report = *reports.NewConversionReport(o.Pkg.Name)
-		o.queryWrappers = map[string]bool{}
 	}
+	o.queryWrappers = map[string]bool{}
+	metadata, doc, err := o.gatherResourcesFromAPI(csharpNamespaces)
+	if err != nil {
+		o.Report.Errors = append(o.Report.Errors, err.Error())
+	} else {
+		o.finishReport()
+	}
+	if writeErr := o.Report.Write(o.ReportOutputDir); writeErr != nil {
+		if err != nil {
+			return nil, doc, fmt.Errorf("%w; writing conversion report: %w", err, writeErr)
+		}
+		return nil, doc, fmt.Errorf("writing conversion report: %w", writeErr)
+	}
+	return metadata, doc, err
+}
+
+func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]string) (*ProviderMetadata, openapi3.T, error) {
 	evaluator, err := exclusions.NewExclusionEvaluator(o.Exclusions, o.ExcludedPaths)
 	if err != nil {
 		return nil, o.Doc, errors.Wrap(err, "failed to initialize exclusion evaluator")
@@ -614,9 +636,6 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 		o.processActionInvokes()
 	}
 
-	if o.Report != nil {
-		o.finishReport()
-	}
 	return &ProviderMetadata{
 		AllowedResourcesWithoutReadEndpoint: o.AllowedResourcesWithoutReadEndpoint,
 		APIToSDKNameMap:                     o.apiToSDKNameMap,

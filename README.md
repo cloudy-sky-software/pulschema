@@ -16,19 +16,20 @@ SDKs for a provider.
 
 ## Conversion reports
 
-Run an actual conversion of a bundled OpenAPI YAML or JSON document with Go 1.27 or newer:
+When your provider calls `GatherResourcesFromAPI`, Pulschema writes `conversion.json` and
+`conversion.html` to `reports/` in the process working directory. To use a different directory,
+set `ReportOutputDir` on the provider's existing `OpenAPIContext` before conversion:
 
-```sh
-go run ./cmd/pulschema -package cloud -report conversion.json -html conversion.html pkg/testdata/query_params_openapi.yml
-go run ./cmd/pulschema -actions -report actions.json pkg/testdata/action_invokes.yml
+```go
+ctx.ReportOutputDir = "build/reports"
+metadata, doc, err := ctx.GatherResourcesFromAPI(csharpNamespaces)
 ```
 
-Specify at least one output before the input file. `-package` defaults to `provider` and
-`-actions` enables [action invokes](#action-invokes). The command validates the spec, then
-runs `GatherResourcesFromAPI` with those settings. For the same exclusions, naming overrides
-and other options as your provider, set `Report: &pkg.ConversionReport{}` on its existing
-`OpenAPIContext` instead. After a successful conversion, encode `ctx.Report` as JSON or call
-`ctx.Report.WriteHTML(w)`. The report describes Pulschema's output before any later edits by the provider.
+Pulschema creates the directory if needed and replaces the files on each run. Use separate
+directories for concurrent conversions. `ctx.Report` also holds the result in memory. Reports
+reflect the provider's actual conversion options and exclude later edits to the generated schema.
+If conversion returns an error, the reports contain `errors` instead of partial mappings.
+`GatherResourcesFromAPI` also returns an error if it cannot write the reports.
 
 JSON version 1 lists each method and path under `operations`, with its `operationId`, status
 (`converted`, `excluded` or `skipped`), a reason for any gap, and `outputs`. Each output names
@@ -41,8 +42,6 @@ field was preserved. Check `diagnostics` for conversion decisions, fallbacks and
 The HTML report shows 12 operations per page. Filter by endpoint, operation ID, status or token.
 The Sankey uses Apache ECharts from a pinned CDN URL, with SHA-384 Subresource Integrity for
 its bytes and a fresh Content Security Policy nonce for scripts. The table remains available offline.
-The CLI replaces requested reports even on validation or conversion failures (see `errors`),
-and exits nonzero on failure. Use distinct paths for the input and each output.
 
 ## Features
 

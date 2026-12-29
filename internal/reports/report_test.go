@@ -4,7 +4,10 @@ package reports_test
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -15,6 +18,7 @@ import (
 
 	"github.com/cloudy-sky-software/pulschema/internal/reports"
 	"github.com/cloudy-sky-software/pulschema/pkg"
+	"github.com/cloudy-sky-software/pulschema/pkg/exclusions"
 )
 
 func TestConversionMappings(t *testing.T) {
@@ -23,7 +27,7 @@ func TestConversionMappings(t *testing.T) {
 	doc.Paths.Value("/v1/things").Head = &openapi3.Operation{OperationID: "headThings"}
 	spec := &pschema.PackageSpec{Name: "cloud", Resources: map[string]pschema.ResourceSpec{}, Functions: map[string]pschema.FunctionSpec{}, Types: map[string]pschema.ComplexTypeSpec{}}
 	report := &pkg.ConversionReport{}
-	c := pkg.OpenAPIContext{Doc: *doc, Pkg: spec, Report: report}
+	c := pkg.OpenAPIContext{Doc: *doc, Pkg: spec, Report: report, ReportOutputDir: t.TempDir()}
 	_, _, err = c.GatherResourcesFromAPI(map[string]string{})
 	require.NoError(t, err)
 	ops := map[string]reports.OperationReport{}
@@ -85,7 +89,7 @@ func TestReportExclusions(t *testing.T) {
 	doc, err := openapi3.NewLoader().LoadFromFile("../../pkg/testdata/action_invokes.yml")
 	require.NoError(t, err)
 	spec := &pschema.PackageSpec{Name: "cloud"}
-	c := pkg.OpenAPIContext{Doc: *doc, Pkg: spec, Report: &pkg.ConversionReport{}, ExcludedPaths: doc.Paths.InMatchingOrder()}
+	c := pkg.OpenAPIContext{Doc: *doc, Pkg: spec, ReportOutputDir: t.TempDir(), ExcludedPaths: doc.Paths.InMatchingOrder()}
 	_, _, err = c.GatherResourcesFromAPI(map[string]string{})
 	require.NoError(t, err)
 	require.Len(t, c.Report.Operations, 4)
@@ -126,4 +130,52 @@ func checkSankeyPaths(t *testing.T, r *pkg.ConversionReport) {
  `)
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
+}
+
+func TestProviderReportFiles(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromFile("../../pkg/testdata/action_invokes.yml")
+	require.NoError(t, err)
+	t.Chdir(t.TempDir())
+	spec := &pschema.PackageSpec{Name: "sample", Resources: map[string]pschema.ResourceSpec{}, Functions: map[string]pschema.FunctionSpec{}, Types: map[string]pschema.ComplexTypeSpec{}}
+	ctx := pkg.OpenAPIContext{Doc: *doc, Pkg: spec, ProcessMutationOnlyResourcesAsInvokes: new(true)}
+	read := func(dir string) string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(dir, "conversion.json"))
+		require.NoError(t, err)
+		var report pkg.ConversionReport
+		require.NoError(t, json.Unmarshal(b, &report))
+		require.Equal(t, ctx.Report, &report)
+		html, err := os.ReadFile(filepath.Join(dir, "conversion.html"))
+		require.NoError(t, err)
+		return string(html)
+	}
+	_, _, err = ctx.GatherResourcesFromAPI(map[string]string{})
+	require.NoError(t, err)
+	const action = "sample:fakeresource/v2:executeFakeResourceAction"
+	require.Contains(t, read("reports"), action)
+	require.Empty(t, ctx.Report.Errors)
+	require.Len(t, ctx.Report.Operations, 4)
+	require.NotEmpty(t, ctx.Report.Diagnostics)
+	require.Equal(t, "actionInvoke", ctx.Report.Diagnostics[0].Code)
+	require.Equal(t, action, ctx.Report.Operations[3].Outputs[0].Token)
+	require.Equal(t, "invoke", ctx.Report.Operations[3].Outputs[0].Kind)
+
+	ctx.ReportOutputDir = filepath.Join("build", "nested")
+	ctx.ExcludedPaths = doc.Paths.InMatchingOrder()
+	_, _, err = ctx.GatherResourcesFromAPI(map[string]string{})
+	require.NoError(t, err)
+	require.Contains(t, read(ctx.ReportOutputDir), "excluded")
+	require.Equal(t, "excluded", ctx.Report.Operations[0].Status)
+
+	ctx.Exclusions = []exclusions.Exclusion{{PathPattern: "[", PatternType: exclusions.PatternTypeRegex}}
+	_, _, err = ctx.GatherResourcesFromAPI(map[string]string{})
+	require.Error(t, err)
+	require.Contains(t, read(ctx.ReportOutputDir), "failed to initialize exclusion evaluator")
+	require.Empty(t, ctx.Report.Operations)
+	require.NotEmpty(t, ctx.Report.Errors)
+
+	ctx.Exclusions = nil
+	ctx.ReportOutputDir = filepath.Join("reports", "conversion.json")
+	_, _, err = ctx.GatherResourcesFromAPI(map[string]string{})
+	require.ErrorContains(t, err, "writing conversion report")
 }
