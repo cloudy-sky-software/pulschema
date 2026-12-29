@@ -52,9 +52,6 @@ var defaultEmptySchemaDoNotMutate = openapi3.NewSchema()
 // ConversionReport is the diagnostic output of GatherResourcesFromAPI.
 type ConversionReport = reports.ConversionReport
 
-// Diagnostic describes one conversion decision, fallback, or warning.
-type Diagnostic = diagnostics.Event
-
 // OpenAPIContext represents an OpenAPI spec from which a Pulumi package
 // spec can be extracted.
 type OpenAPIContext struct {
@@ -63,10 +60,6 @@ type OpenAPIContext struct {
 	ReportOutputDir string
 	// Report contains the latest conversion diagnostics and schema mappings.
 	Report *ConversionReport
-	// DiagnosticSinks receive each event synchronously, in addition to glog and
-	// the report. Configure them before calling GatherResourcesFromAPI.
-	DiagnosticSinks []func(Diagnostic) `json:"-" yaml:"-"`
-	diagnostics     diagnostics.Engine
 	// Doc is the parsed, validated OpenAPI spec.
 	Doc openapi3.T
 	// Pkg is the Pulumi schema spec.
@@ -127,6 +120,8 @@ type OpenAPIContext struct {
 	// to invokes (aka Pulumi functions) instead of resources.
 	ProcessMutationOnlyResourcesAsInvokes *bool
 
+	diagnostics diagnostics.Engine
+
 	// resourceCRUDMap is a map of the Pulumi resource type
 	// token to its CRUD endpoints.
 	resourceCRUDMap map[string]*CRUDOperationsMap
@@ -184,8 +179,7 @@ func (o *OpenAPIContext) GatherResourcesFromAPI(csharpNamespaces map[string]stri
 		*o.Report = *reports.NewConversionReport(o.Pkg.Name)
 	}
 	o.diagnostics = diagnostics.Engine{}
-	o.diagnostics.Register(diagnostics.Glog, o.Report.Record)
-	o.diagnostics.Register(o.DiagnosticSinks...)
+	o.diagnostics.Register(diagnostics.Glog, reports.Sink(o.Report))
 	o.queryWrappers = map[string]bool{}
 	metadata, doc, err := o.gatherResourcesFromAPI(csharpNamespaces)
 	if err != nil {

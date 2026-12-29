@@ -180,7 +180,7 @@ func TestProviderReportFiles(t *testing.T) {
 	require.ErrorContains(t, err, "writing conversion report")
 }
 
-func TestProviderDiagnosticSinks(t *testing.T) {
+func TestReportSinkResetsBetweenConversions(t *testing.T) {
 	ctx := pkg.OpenAPIContext{ReportOutputDir: t.TempDir(), ProcessMutationOnlyResourcesAsInvokes: new(true)}
 	for i := 0; i < 2; i++ {
 		doc, err := openapi3.NewLoader().LoadFromFile("../../pkg/testdata/action_invokes.yml")
@@ -192,18 +192,12 @@ func TestProviderDiagnosticSinks(t *testing.T) {
 			Name: "sample", Resources: map[string]pschema.ResourceSpec{},
 			Functions: map[string]pschema.FunctionSpec{}, Types: map[string]pschema.ComplexTypeSpec{},
 		}
-		var received []reports.Diagnostic
-		ctx.DiagnosticSinks = []func(pkg.Diagnostic){func(d pkg.Diagnostic) {
-			if d.Code == "emptyResponse" {
-				require.Equal(t, "note", d.Level)
-			} else {
-				require.Equal(t, "info", d.Level)
-			}
-			received = append(received, reports.Diagnostic{Code: d.Code, Message: d.Message})
-		}}
 		_, _, err = ctx.GatherResourcesFromAPI(map[string]string{})
 		require.NoError(t, err)
-		require.Len(t, received, 4)
-		require.ElementsMatch(t, ctx.Report.Diagnostics, received)
+		counts := map[string]int{}
+		for _, d := range ctx.Report.Diagnostics {
+			counts[d.Code]++
+		}
+		require.Equal(t, map[string]int{"actionInvoke": 3, "emptyResponse": 1}, counts)
 	}
 }

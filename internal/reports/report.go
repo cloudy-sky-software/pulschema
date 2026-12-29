@@ -50,9 +50,11 @@ func NewConversionReport(name string) *ConversionReport {
 	return &ConversionReport{Version: 1, Package: name, Operations: []OperationReport{}, Diagnostics: []Diagnostic{}, Errors: []string{}}
 }
 
-// Record collects an event without changing the version 1 report format.
-func (r *ConversionReport) Record(event diagnostics.Event) {
-	r.Diagnostics = append(r.Diagnostics, Diagnostic{Code: event.Code, Message: event.Message})
+// Sink collects events without changing the version 1 report format.
+func Sink(r *ConversionReport) func(diagnostics.Event) {
+	return func(event diagnostics.Event) {
+		r.Diagnostics = append(r.Diagnostics, Diagnostic{Code: event.Code, Message: event.Message})
+	}
 }
 
 // Source contains the final schema and endpoint assignments, independent of
