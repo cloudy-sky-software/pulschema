@@ -18,7 +18,7 @@ small{font-size:14px;color:#4b6077}strong{color:#116d66}code{font-size:14px}summ
 <label>Filter <input id="filter" type="search" placeholder="Endpoint, operation, status or token"></label>
 <button id="prev">Previous</button> <button id="next">Next</button> <small id="count" aria-live="polite"></small>
 <section><h2>Endpoints → resources &amp; invokes → types</h2>
-<small>One unit per endpoint–output mapping, divided among its referenced types. Hover to trace a flow. Select a node to filter.</small>
+<small>One unit per endpoint–output mapping, divided among its referenced types. Shared outputs repeat for each endpoint. Hover to trace a flow. Select a node to filter.</small>
 <p id="fallback">Chart unavailable. See the complete mappings below.</p><div class="scroll"><div id="chart"></div></div></section>
 <section><table><thead><tr><th>Endpoint</th><th>Schema output</th><th>Referenced types</th></tr></thead><tbody>
 {{range .Operations}}<tr><td><code>{{.Method}} {{.Path}}</code><br><small>{{.OperationID}}</small></td><td>{{range .Outputs}}<div><strong>{{.Kind}}</strong> <code>{{.Token}}</code></div>{{else}}{{.Status}} · {{.Reason}}{{end}}</td><td>{{range .Outputs}}<div><small>{{.Token}}</small>{{range .Types}}<br><code>{{.}}</code>{{else}} —{{end}}</div>{{end}}</td></tr>{{end}}
@@ -26,34 +26,45 @@ small{font-size:14px;color:#4b6077}strong{color:#116d66}code{font-size:14px}summ
 <script nonce="{{.Nonce}}" src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js" integrity="sha384-F07Cpw5v8spSU0H113F33m2NQQ/o6GqPTnTjf45ssG4Q6q58ZwhxBiQtIaqvnSpR" crossorigin="anonymous"></script>
 <script nonce="{{.Nonce}}">
 const operations = {{.Operations}};
+function sankeyData(ops) {
+  const nodes = new Map(), links = [];
+  function node(depth, name, color, query = name, endpoint = '') {
+    const id = JSON.stringify([depth, endpoint, name]);
+    nodes.set(id, {id, name, depth, query, endpoint, itemStyle:{color}});
+    return id;
+  }
+  for (const op of ops) {
+    const endpoint = op.method+' '+op.path;
+    for (const out of op.outputs) {
+      const source = node(0, endpoint, '#436ab6');
+      // Sharing this middle node would connect every incoming method to
+      // every outgoing type, including other methods' query parameters.
+      const target = node(1, out.kind+' '+out.token, out.kind==='resource'?'#107e79':'#8458b1', out.token, endpoint);
+      links.push({source, target, value:1});
+      for (const type of out.types) {
+        links.push({source:target, target:node(2, type, '#bd6a27'), value:1/out.types.length});
+      }
+    }
+  }
+  return {nodes, links};
+}
 const el = id => document.getElementById(id);
 const rows = Array.from(document.querySelectorAll('tbody tr'));
 const pageSize = 12;
 let offset = 0, chart;
 function draw(ops) {
-  const nodes = new Map(), edges = new Map();
-  function node(depth, name, color, query = name) {
-    const id = depth + ':' + name;
-    nodes.set(id, {id, name, depth, query, itemStyle:{color}});
-    return id;
-  }
-  function link(source, target, value) {
-    const key = JSON.stringify([source, target]);
-    edges.set(key, {source, target, value: (edges.get(key)?.value || 0) + value});
-  }
-  for (const op of ops) {
-    for (const out of op.outputs) {
-      const from = node(0, op.method+' '+op.path, '#436ab6');
-      const to = node(1, out.kind+' '+out.token, out.kind==='resource'?'#107e79':'#8458b1', out.token);
-      link(from, to, 1);
-      for (const type of out.types) link(to, node(2, type, '#bd6a27'), 1/out.types.length);
-    }
+  const {nodes, links} = sankeyData(ops);
+  function tooltip(e) {
+    const {name, endpoint, source, target} = e.data;
+    if (name) return endpoint ? endpoint+' → '+name : name;
+    const from = nodes.get(source), to = nodes.get(target);
+    return [from.endpoint, from.name, to.name].filter(Boolean).join(' → ');
   }
   const box = el('chart');
-  box.hidden = !edges.size;
+  box.hidden = !links.length;
   el('fallback').hidden = false;
-  el('fallback').textContent = edges.size ? 'Chart unavailable. See the mappings below.' : 'No converted operations on this page.';
-  if (!edges.size || !window.echarts) return;
+  el('fallback').textContent = links.length ? 'Chart unavailable. See the mappings below.' : 'No converted operations on this page.';
+  if (!links.length || !window.echarts) return;
   box.style.height = Math.max(310, ...[0,1,2].map(d => 32 * [...nodes.values()].filter(n=>n.depth===d).length + 40)) + 'px';
   if (!chart) {
     chart = echarts.init(box, null, {renderer:'svg'});
@@ -61,8 +72,8 @@ function draw(ops) {
     window.addEventListener('resize', () => chart.resize());
   }
   chart.resize();
-  chart.setOption({animation:false,tooltip:{renderMode:'richText',formatter:e=>e.data.name || e.data.source.slice(2)+' → '+e.data.target.slice(2)},
-    series:[{type:'sankey',data:[...nodes.values()],links:[...edges.values()],left:8,right:'27%',top:14,bottom:14,
+  chart.setOption({animation:false,tooltip:{renderMode:'richText',formatter:tooltip},
+    series:[{type:'sankey',data:[...nodes.values()],links,left:8,right:'27%',top:14,bottom:14,
       nodeGap:16,nodeWidth:11,nodeAlign:'left',draggable:false,emphasis:{focus:'adjacency'},
       label:{formatter:e=>e.data.name,width:box.clientWidth*.25,overflow:'truncate',backgroundColor:'#ffffffdf',padding:2},lineStyle:{color:'gradient',opacity:.23}}]},true);
   el('fallback').hidden = true;

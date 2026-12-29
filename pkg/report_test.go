@@ -4,7 +4,9 @@ package pkg
 
 import (
 	"bytes"
+	"os/exec"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -35,6 +37,7 @@ func TestConversionMappings(t *testing.T) {
 			}
 		}
 	}
+	t.Run("SankeyPaths", func(t *testing.T) { checkSankeyPaths(t, report) })
 	require.Len(t, ops, 9)
 	require.Equal(t, "skipped", ops["headThings"].Status)
 	require.Empty(t, ops["headThings"].Outputs)
@@ -98,4 +101,36 @@ func TestReportExclusions(t *testing.T) {
 		require.NotEmpty(t, op.Reason)
 		require.Empty(t, op.Outputs)
 	}
+}
+
+// Exercise the actual chart builder without a browser or a CDN dependency.
+func checkSankeyPaths(t *testing.T, r *ConversionReport) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("Node.js is required to run the embedded chart script")
+	}
+	var b bytes.Buffer
+	require.NoError(t, r.WriteHTML(&b))
+	_, script, ok := strings.Cut(b.String(), "const operations = ")
+	require.True(t, ok)
+	builder, _, ok := strings.Cut(script, "const el =")
+	require.True(t, ok)
+	cmd := exec.Command("node")
+	cmd.Stdin = strings.NewReader("const operations = " + builder + `
+ const assert = require('node:assert/strict');
+ for (const page of [operations, operations.filter(op => op.method === 'GET')]) {
+   const {nodes, links} = sankeyData(page);
+   const next = node => links.filter(e => e.source === node.id).map(e => nodes.get(e.target));
+   for (const op of page) {
+     const start = [...nodes.values()].find(n => n.name === op.method+' '+op.path);
+     const outputs = start ? next(start) : [];
+     assert.equal(outputs.length, op.outputs.length);
+     for (const expected of op.outputs) {
+       const output = outputs.find(n => n.query === expected.token);
+       assert.deepEqual(next(output).map(n => n.name).sort(), expected.types);
+     }
+   }
+ }
+ `)
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
 }
