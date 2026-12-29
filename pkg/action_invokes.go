@@ -109,6 +109,7 @@ func (o *OpenAPIContext) processActionInvokes() {
 		parts := strings.Split(originalTypTok, ":")
 		// The last part of the type token is the resource name.
 		actionInvokeTypTok := fmt.Sprintf("%s:%s:execute%s", parts[0], parts[1], parts[2])
+		o.Report.note("actionInvoke", "%s converted to %s", originalTypTok, actionInvokeTypTok)
 		glog.Infof("Converting mutation-only resource %s to action invoke %s", originalTypTok, actionInvokeTypTok)
 
 		o.Pkg.Functions[actionInvokeTypTok] = fSpec

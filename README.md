@@ -14,6 +14,36 @@ This module is a library that can convert an OpenAPI spec to a Pulumi schema spe
 From there, using Pulumi's codegen tools, one can generate the necessary language
 SDKs for a provider.
 
+## Conversion reports
+
+Run an actual conversion of a bundled OpenAPI YAML or JSON document with Go 1.27 or newer:
+
+```sh
+go run ./cmd/pulschema -package cloud -report conversion.json -html conversion.html pkg/testdata/query_params_openapi.yml
+go run ./cmd/pulschema -actions -report actions.json pkg/testdata/action_invokes.yml
+```
+
+Specify at least one output before the input file. `-package` defaults to `provider` and
+`-actions` enables [action invokes](#action-invokes). The command validates the spec, then
+runs `GatherResourcesFromAPI` with those settings. For the same exclusions, naming overrides
+and other options as your provider, set `Report: &pkg.ConversionReport{}` on its existing
+`OpenAPIContext` instead. After a successful conversion, encode `ctx.Report` as JSON or call
+`ctx.Report.WriteHTML(w)`. The report describes Pulschema's output before any later edits by the provider.
+
+JSON version 1 lists each method and path under `operations`, with its `operationId`, status
+(`converted`, `excluded` or `skipped`), a reason for any gap, and `outputs`. Each output names
+an actual resource or invoke token and the local `types` reachable from its inputs and outputs.
+For example, `GET /v1/things/{id}` maps to both `cloud:things/v1:Thing` and
+`cloud:things/v1:getThing`. Shared types appear under each consumer; resource query parameters
+include only the branches mapped to that operation. A mapping does not imply that every OpenAPI
+field was preserved. Check `diagnostics` for conversion decisions, fallbacks and warnings.
+
+The HTML report shows 12 operations per page. Filter by endpoint, operation ID, status or token.
+The Sankey uses Apache ECharts from a pinned CDN URL, with SHA-384 Subresource Integrity for
+its bytes and a fresh Content Security Policy nonce for scripts. The table remains available offline.
+The CLI replaces requested reports even on validation or conversion failures (see `errors`),
+and exits nonzero on failure. Use distinct paths for the input and each output.
+
 ## Features
 
 -   Handles discriminated types

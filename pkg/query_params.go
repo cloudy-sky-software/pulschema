@@ -89,6 +89,7 @@ func mergeParameters(common, op openapi3.Parameters) openapi3.Parameters {
 // params are required.
 func (o *OpenAPIContext) genQueryParamsType(module, typeName string, params openapi3.Parameters) (*pschema.TypeSpec, bool, error) {
 	ctx := &resourceContext{
+		report:            o.Report,
 		mod:               module,
 		pkg:               o.Pkg,
 		resourceName:      typeName,
@@ -145,8 +146,10 @@ func (o *OpenAPIContext) genQueryParamsType(module, typeName string, params open
 	}
 
 	if _, ok := properties[AdditionalQueryParamsPropName]; ok {
-		glog.Warningf("Query params type %s has a query param called %s. "+
-			"Arbitrary query params cannot be specified for this endpoint.", typeName, AdditionalQueryParamsPropName)
+		const message = "Query params type %s has a query param called %s. " +
+			"Arbitrary query params cannot be specified for this endpoint."
+		glog.Warningf(message, typeName, AdditionalQueryParamsPropName)
+		o.Report.note("queryCollision", message, typeName, AdditionalQueryParamsPropName)
 	} else {
 		properties[AdditionalQueryParamsPropName] = pschema.PropertySpec{
 			Description: "Additional query params to send with the request that are not defined in the API spec.",
@@ -192,11 +195,15 @@ func (o *OpenAPIContext) addQueryParamsToResources() error {
 		}
 
 		if _, ok := resourceSpec.InputProperties[QueryParamsPropName]; ok {
-			glog.Warningf("Resource %s already has an input property called %s. Skipping query params for it.", tok, QueryParamsPropName)
+			const message = "Resource %s already has an input property called %s. Skipping query params for it."
+			glog.Warningf(message, tok, QueryParamsPropName)
+			o.Report.note("queryCollision", message, tok, QueryParamsPropName)
 			continue
 		}
 		if _, ok := resourceSpec.Properties[QueryParamsPropName]; ok {
-			glog.Warningf("Resource %s already has an output property called %s. Skipping query params for it.", tok, QueryParamsPropName)
+			const message = "Resource %s already has an output property called %s. Skipping query params for it."
+			glog.Warningf(message, tok, QueryParamsPropName)
+			o.Report.note("queryCollision", message, tok, QueryParamsPropName)
 			continue
 		}
 
@@ -258,6 +265,9 @@ func (o *OpenAPIContext) addQueryParamsToResources() error {
 		}
 
 		typeTok := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName+"QueryParams")
+		if o.Report != nil {
+			o.queryWrappers[typeTok] = true
+		}
 		o.Pkg.Types[typeTok] = pschema.ComplexTypeSpec{
 			ObjectTypeSpec: pschema.ObjectTypeSpec{
 				Description: "Query params for each of the operations of the resource.",

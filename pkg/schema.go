@@ -54,6 +54,7 @@ type ProviderMetadata struct {
 }
 
 type resourceContext struct {
+	report            *ConversionReport
 	mod               string
 	pkg               *pschema.PackageSpec
 	resourceName      string

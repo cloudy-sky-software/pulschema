@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{.Nonce}}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Package}} · Conversion report</title>
+<style>
+body{background:#f4f7fb;color:#152942;font:15px/1.55 system-ui,sans-serif;max-width:1420px;margin:3vw auto;padding:0 3vw;overflow-wrap:anywhere}
+h1{font-size:clamp(22px,3vw,36px);margin:.2em 0}h2{font-size:18px}header{color:#116d66;font-weight:700;letter-spacing:.13em;font-size:13px}
+section,details{background:white;border:1px solid #d7e1ec;border-radius:12px;margin:12px 0;padding:16px 20px}
+input,button{background:white;border:1px solid #97abc1;padding:9px;border-radius:6px;color:inherit;font:inherit}input{width:min(40vw,400px)}button,summary{cursor:pointer}button:disabled{color:#8591a2;cursor:default}
+small{font-size:14px;color:#4b6077}strong{color:#116d66}code{font-size:14px}summary{font-weight:600}table{width:100%;table-layout:fixed;text-align:left;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #e0e8f0;vertical-align:top}th{color:#48627d;font-size:13px}th:first-child{width:29%}td div+div{margin-top:10px}#chart{min-width:900px}.scroll{overflow:auto}.error{color:#982837}
+</style></head>
+<body><header>PULSCHEMA / CONVERSION</header><h1>{{.Package}}</h1>
+{{range .Errors}}<section class="error">{{.}}</section>{{end}}
+{{if .Diagnostics}}<details><summary>Diagnostics ({{len .Diagnostics}})</summary>{{range .Diagnostics}}<p><code>{{.Code}}</code> · {{.Message}}</p>{{end}}</details>{{end}}
+{{if .Operations}}
+<label>Filter <input id="filter" type="search" placeholder="Endpoint, operation, status or token"></label>
+<button id="prev">Previous</button> <button id="next">Next</button> <small id="count" aria-live="polite"></small>
+<section><h2>Endpoints → resources &amp; invokes → types</h2>
+<small>One unit per endpoint–output mapping, divided among its referenced types. Hover to trace a flow. Select a node to filter.</small>
+<p id="fallback">Chart unavailable. See the complete mappings below.</p><div class="scroll"><div id="chart"></div></div></section>
+<section><table><thead><tr><th>Endpoint</th><th>Schema output</th><th>Referenced types</th></tr></thead><tbody>
+{{range .Operations}}<tr><td><code>{{.Method}} {{.Path}}</code><br><small>{{.OperationID}}</small></td><td>{{range .Outputs}}<div><strong>{{.Kind}}</strong> <code>{{.Token}}</code></div>{{else}}{{.Status}} · {{.Reason}}{{end}}</td><td>{{range .Outputs}}<div><small>{{.Token}}</small>{{range .Types}}<br><code>{{.}}</code>{{else}} —{{end}}</div>{{end}}</td></tr>{{end}}
+</tbody></table></section>
+<script nonce="{{.Nonce}}" src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js" integrity="sha384-F07Cpw5v8spSU0H113F33m2NQQ/o6GqPTnTjf45ssG4Q6q58ZwhxBiQtIaqvnSpR" crossorigin="anonymous"></script>
+<script nonce="{{.Nonce}}">
+const operations = {{.Operations}};
+const el = id => document.getElementById(id);
+const rows = Array.from(document.querySelectorAll('tbody tr'));
+const pageSize = 12;
+let offset = 0, chart;
+function draw(ops) {
+  const nodes = new Map(), edges = new Map();
+  function node(depth, name, color, query = name) {
+    const id = depth + ':' + name;
+    nodes.set(id, {id, name, depth, query, itemStyle:{color}});
+    return id;
+  }
+  function link(source, target, value) {
+    const key = JSON.stringify([source, target]);
+    edges.set(key, {source, target, value: (edges.get(key)?.value || 0) + value});
+  }
+  for (const op of ops) {
+    for (const out of op.outputs) {
+      const from = node(0, op.method+' '+op.path, '#436ab6');
+      const to = node(1, out.kind+' '+out.token, out.kind==='resource'?'#107e79':'#8458b1', out.token);
+      link(from, to, 1);
+      for (const type of out.types) link(to, node(2, type, '#bd6a27'), 1/out.types.length);
+    }
+  }
+  const box = el('chart');
+  box.hidden = !edges.size;
+  el('fallback').hidden = false;
+  el('fallback').textContent = edges.size ? 'Chart unavailable. See the mappings below.' : 'No converted operations on this page.';
+  if (!edges.size || !window.echarts) return;
+  box.style.height = Math.max(310, ...[0,1,2].map(d => 32 * [...nodes.values()].filter(n=>n.depth===d).length + 40)) + 'px';
+  if (!chart) {
+    chart = echarts.init(box, null, {renderer:'svg'});
+    chart.on('click', e => {if (e.data.query) {el('filter').value=e.data.query; reset();}});
+    window.addEventListener('resize', () => chart.resize());
+  }
+  chart.resize();
+  chart.setOption({animation:false,tooltip:{renderMode:'richText',formatter:e=>e.data.name || e.data.source.slice(2)+' → '+e.data.target.slice(2)},
+    series:[{type:'sankey',data:[...nodes.values()],links:[...edges.values()],left:8,right:'27%',top:14,bottom:14,
+      nodeGap:16,nodeWidth:11,nodeAlign:'left',draggable:false,emphasis:{focus:'adjacency'},
+      label:{formatter:e=>e.data.name,width:box.clientWidth*.25,overflow:'truncate',backgroundColor:'#ffffffdf',padding:2},lineStyle:{color:'gradient',opacity:.23}}]},true);
+  el('fallback').hidden = true;
+}
+function render() {
+  const q = el('filter').value.toLowerCase();
+  const matches = [];
+  operations.forEach((op,i) => {
+    rows[i].hidden = true;
+    if ([op.method+' '+op.path,op.operationId,op.status,...op.outputs.flatMap(o=>[o.kind,o.token,...o.types])].some(s=>s.toLowerCase().includes(q))) matches.push(i);
+  });
+  const page = matches.slice(offset,offset+pageSize);
+  page.forEach(i => rows[i].hidden=false);
+  el('prev').disabled = offset===0;
+  el('next').disabled = offset+pageSize>=matches.length;
+  el('count').textContent = (matches.length ? offset+1 : 0)+'–'+(offset+page.length)+' of '+matches.length+' operations';
+  draw(page.map(i=>operations[i]));
+}
+function reset() {offset=0;render();}
+el('filter').oninput=reset;
+el('prev').onclick=()=>{offset-=pageSize;render();};
+el('next').onclick=()=>{offset+=pageSize;render();};
+render();
+</script>{{else}}<p>No operation mappings.</p>{{end}}
+</body></html>
