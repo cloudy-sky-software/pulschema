@@ -19,3 +19,19 @@ func TestStartsWithNumber(t *testing.T) {
 	assert.False(t, startsWithNumber("var"))
 	assert.False(t, startsWithNumber("var1_var"))
 }
+
+func TestGetSingularNameForResource(t *testing.T) {
+	t.Run("DoesNotModifyAllowedPluralResourceNames", func(t *testing.T) {
+		words := defaultAllowedPluralResourceNames
+		for _, w := range words {
+			assert.Equal(t, w, getSingularNameForResource(w, defaultAllowedPluralResourceNames))
+		}
+	})
+
+	t.Run("WordsThatWillEndWithAVowelIfTrimmed", func(t *testing.T) {
+		words := []string{"Sandboxes"}
+		for _, w := range words {
+			assert.Equal(t, w, getSingularNameForResource(w, defaultAllowedPluralResourceNames))
+		}
+	})
+}

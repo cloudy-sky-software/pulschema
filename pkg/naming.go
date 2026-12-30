@@ -19,6 +19,7 @@ var reservedKeywords = []string{
 }
 var numbersRegexp = regexp.MustCompile("^[0-9]+[_-]*[a-zA-Z]+")
 var defaultAllowedPluralResourceNames = []string{"Kms", "Kubernetes", "Postgres", "Redis"}
+var willEndWithVowelRegexp = regexp.MustCompile("[aeiou]s$")
 
 // ToSdkName converts a property or attribute name to the
 // lowerCamelCase convention that is used in Pulumi
@@ -106,7 +107,7 @@ func getSingularNameForResource(resourceName string, allowedPluralNames []string
 		}
 	}
 
-	if !allowPluralName {
+	if !allowPluralName && !willEndWithVowelRegexp.MatchString(resourceName) {
 		return strings.TrimSuffix(resourceName, "s")
 	}
 
