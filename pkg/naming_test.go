@@ -21,17 +21,26 @@ func TestStartsWithNumber(t *testing.T) {
 }
 
 func TestGetSingularNameForResource(t *testing.T) {
+	sandboxesNoun := "Sandboxes"
+	sandboxNoun := "Sandbox"
+
 	t.Run("DoesNotModifyAllowedPluralResourceNames", func(t *testing.T) {
-		words := defaultAllowedPluralResourceNames
-		for _, w := range words {
-			assert.Equal(t, w, getSingularNameForResource(w, defaultAllowedPluralResourceNames))
+		resources := defaultAllowedPluralResourceNames
+		for _, r := range resources {
+			assert.Equal(t, r, getSingularNameForResource(r, defaultAllowedPluralResourceNames, defaultSingularConverter))
 		}
 	})
 
 	t.Run("WordsThatWillEndWithAVowelIfTrimmed", func(t *testing.T) {
-		words := []string{"Sandboxes"}
-		for _, w := range words {
-			assert.Equal(t, w, getSingularNameForResource(w, defaultAllowedPluralResourceNames))
+		allowedPluralResources := []string{kubernetesNoun}
+		resources := map[string]string{kubernetesNoun: kubernetesNoun, sandboxesNoun: sandboxNoun, "Machines": "Machine", "Volumes": "Volume"}
+		for original, renamed := range resources {
+			assert.Equal(t, renamed, getSingularNameForResource(original, allowedPluralResources, func(s string) string {
+				if s == sandboxesNoun {
+					return sandboxNoun
+				}
+				return defaultSingularConverter(s)
+			}))
 		}
 	})
 }

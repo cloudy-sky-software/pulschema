@@ -35,7 +35,7 @@ func (o *OpenAPIContext) getTypeTokensFromTypeUnions(module string, schema opena
 				if ref.Value.Title == "" {
 					return nil, errors.Errorf("title is required for discriminated schema with inline properties")
 				}
-				resourceName := getSingularNameForResource(ref.Value.Title, o.allowedPluralResources)
+				resourceName := getSingularNameForResource(ref.Value.Title, o.allowedPluralResources, o.singularConverter)
 				typeToken = fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 			} else {
 				typeToken = getTypeTokenFromSchemaRef(ref.Ref)
@@ -51,7 +51,7 @@ func (o *OpenAPIContext) getTypeTokensFromTypeUnions(module string, schema opena
 				if ref.Value.Title == "" {
 					return nil, errors.Errorf("title is required for discriminated schema with inline properties")
 				}
-				resourceName := getSingularNameForResource(ref.Value.Title, o.allowedPluralResources)
+				resourceName := getSingularNameForResource(ref.Value.Title, o.allowedPluralResources, o.singularConverter)
 				typeToken = fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 			} else {
 				typeToken = getTypeTokenFromSchemaRef(ref.Ref)
