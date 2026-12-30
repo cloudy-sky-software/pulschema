@@ -118,6 +118,14 @@ type OpenAPIContext struct {
 	// to invokes (aka Pulumi functions) instead of resources.
 	ProcessMutationOnlyResourcesAsInvokes *bool
 
+	// SingularResourceNameConverter returns the singular name
+	// for a given resource name.
+	SingularResourceNameConverter *singularConverter
+
+	// ˆˆ PUBLIC OPTIONS ˆˆ
+	//
+	// ˇˇ LOCALS ˇˇ
+
 	diagnostics diagnostics.Engine
 
 	// resourceCRUDMap is a map of the Pulumi resource type
@@ -148,6 +156,7 @@ type OpenAPIContext struct {
 	// param in the inputs map.
 	pathParamNameMap       map[string]string
 	allowedPluralResources []string
+	singularConverter      singularConverter
 }
 
 type duplicateEnumError struct {
@@ -216,6 +225,12 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 	o.pathParamNameMap = make(map[string]string)
 
 	o.allowedPluralResources = slices.Concat(o.AllowedPluralResources, defaultAllowedPluralResourceNames)
+
+	if o.SingularResourceNameConverter != nil {
+		o.singularConverter = *o.SingularResourceNameConverter
+	} else {
+		o.singularConverter = DefaultSingularConverter
+	}
 
 	for _, path := range o.Doc.Paths.InMatchingOrder() {
 		pathItem := o.Doc.Paths.Find(path)
@@ -327,7 +342,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 					}
 				} else {
 					resourceName := o.resourceTitle(pathItem.Get.OperationID, http.MethodGet)
-					resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
+					resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources, o.singularConverter)
 
 					// The resource needs to be read from the cloud provider API,
 					// so we should map this "read" endpoint for this resource.
@@ -415,7 +430,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 					resourceName = o.resourceTitle(pathItem.Patch.OperationID, http.MethodPatch)
 				}
 
-				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
+				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources, o.singularConverter)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setUpdateOperationMapping(typeToken)
 			}
@@ -467,7 +482,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 				}
 			} else {
 				resourceName := o.resourceTitle(pathItem.Put.OperationID, http.MethodPut)
-				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
+				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources, o.singularConverter)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setPutOperationMapping(typeToken)
 			}
@@ -515,13 +530,13 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 					}
 				} else {
 					resourceName := o.resourceTitle(pathItem.Delete.OperationID, http.MethodDelete)
-					resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
+					resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources, o.singularConverter)
 					typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 					setDeleteOperationMapping(typeToken)
 				}
 			} else {
 				resourceName := o.resourceTitle(pathItem.Delete.OperationID, http.MethodDelete)
-				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
+				resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources, o.singularConverter)
 				typeToken := fmt.Sprintf("%s:%s:%s", o.Pkg.Name, module, resourceName)
 				setDeleteOperationMapping(typeToken)
 			}
@@ -619,11 +634,11 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 		var parameters openapi3.Parameters
 		if pathItem.Post != nil {
 			resourceName = o.resourceTitle(pathItem.Post.OperationID, http.MethodPost)
-			resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
+			resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources, o.singularConverter)
 			parameters = mergeParameters(pathItem.Parameters, pathItem.Post.Parameters)
 		} else if pathItem.Put != nil {
 			resourceName = o.resourceTitle(pathItem.Put.OperationID, http.MethodPut)
-			resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources)
+			resourceName = getSingularNameForResource(resourceName, o.allowedPluralResources, o.singularConverter)
 			parameters = mergeParameters(pathItem.Parameters, pathItem.Put.Parameters)
 		}
 
