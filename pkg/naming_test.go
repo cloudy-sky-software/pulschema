@@ -34,12 +34,10 @@ func TestGetSingularNameForResource(t *testing.T) {
 		sandboxNoun := "Sandbox"
 		machinesNoun := "Machines"
 		machineNoun := "Machine"
-		volumesNoun := "Volumes"
-		volumeNoun := "volume"
 
 		allowedPluralResources := []string{kubernetesNoun}
-		pluralResourcesToHandle := []string{machinesNoun, sandboxesNoun, volumesNoun}
-		resources := map[string]string{kubernetesNoun: kubernetesNoun, sandboxesNoun: sandboxNoun, machinesNoun: machineNoun, volumesNoun: volumeNoun}
+		pluralResourcesToHandle := []string{machinesNoun, sandboxesNoun}
+		resources := map[string]string{kubernetesNoun: kubernetesNoun, sandboxesNoun: sandboxNoun, machinesNoun: machineNoun}
 		for original, renamed := range resources {
 			assert.Equal(t, renamed, getSingularNameForResource(original, allowedPluralResources, func(s string) string {
 				if slices.Contains(pluralResourcesToHandle, s) {
@@ -48,5 +46,10 @@ func TestGetSingularNameForResource(t *testing.T) {
 				return DefaultSingularConverter(s)
 			}))
 		}
+	})
+
+	t.Run("KeepsOldBehaviorForWordsEndingWithEs", func(t *testing.T) {
+		n := getSingularNameForResource("Volumes", nil, DefaultSingularConverter)
+		assert.Equal(t, "Volume", n)
 	})
 }
