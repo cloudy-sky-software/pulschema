@@ -1,6 +1,7 @@
 package pkg
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -21,25 +22,30 @@ func TestStartsWithNumber(t *testing.T) {
 }
 
 func TestGetSingularNameForResource(t *testing.T) {
-	sandboxesNoun := "Sandboxes"
-	sandboxNoun := "Sandbox"
-
 	t.Run("DoesNotModifyAllowedPluralResourceNames", func(t *testing.T) {
 		resources := defaultAllowedPluralResourceNames
 		for _, r := range resources {
-			assert.Equal(t, r, getSingularNameForResource(r, defaultAllowedPluralResourceNames, defaultSingularConverter))
+			assert.Equal(t, r, getSingularNameForResource(r, defaultAllowedPluralResourceNames, DefaultSingularConverter))
 		}
 	})
 
 	t.Run("WordsThatWillEndWithAVowelIfTrimmed", func(t *testing.T) {
+		sandboxesNoun := "Sandboxes"
+		sandboxNoun := "Sandbox"
+		machinesNoun := "Machines"
+		machineNoun := "Machine"
+		volumesNoun := "Volumes"
+		volumeNoun := "volume"
+
 		allowedPluralResources := []string{kubernetesNoun}
-		resources := map[string]string{kubernetesNoun: kubernetesNoun, sandboxesNoun: sandboxNoun, "Machines": "Machine", "Volumes": "Volume"}
+		pluralResourcesToHandle := []string{machinesNoun, sandboxesNoun, volumesNoun}
+		resources := map[string]string{kubernetesNoun: kubernetesNoun, sandboxesNoun: sandboxNoun, machinesNoun: machineNoun, volumesNoun: volumeNoun}
 		for original, renamed := range resources {
 			assert.Equal(t, renamed, getSingularNameForResource(original, allowedPluralResources, func(s string) string {
-				if s == sandboxesNoun {
-					return sandboxNoun
+				if slices.Contains(pluralResourcesToHandle, s) {
+					return resources[s]
 				}
-				return defaultSingularConverter(s)
+				return DefaultSingularConverter(s)
 			}))
 		}
 	})

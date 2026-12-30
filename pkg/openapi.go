@@ -229,7 +229,7 @@ func (o *OpenAPIContext) gatherResourcesFromAPI(csharpNamespaces map[string]stri
 	if o.SingularResourceNameConverter != nil {
 		o.singularConverter = *o.SingularResourceNameConverter
 	} else {
-		o.singularConverter = defaultSingularConverter
+		o.singularConverter = DefaultSingularConverter
 	}
 
 	for _, path := range o.Doc.Paths.InMatchingOrder() {

@@ -40,11 +40,17 @@ var defaultAllowedPluralResourceNames = []string{"Kms", kubernetesNoun, "Postgre
 //
 // Use the `SingularResourceNameConverter` option
 // to handle the conversion.
-var willEndWithVowelRegexp = regexp.MustCompile("[aiou]s$")
+var willEndWithVowelRegexp = regexp.MustCompile("[aeiou]s$")
 
 type singularConverter = func(string) string
 
-var defaultSingularConverter = func(s string) string {
+// DefaultSingularConverter converts a given plural resource name
+// to singular form by dropping the trailing `s`. The exception is
+// if it ends with a vowel, then the name will be return as-is.
+//
+// For more control, provide a converter using the `SingularResourceNameConverter`
+// option.
+var DefaultSingularConverter = func(s string) string {
 	if willEndWithVowelRegexp.MatchString(s) {
 		return s
 	}
