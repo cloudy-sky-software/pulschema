@@ -44,7 +44,7 @@ var willEndWithVowelRegexp = regexp.MustCompile("[aiou]s$")
 
 type singularConverter = func(string) string
 
-var defaultSingularConverter singularConverter = func(s string) string {
+var defaultSingularConverter = func(s string) string {
 	return strings.TrimSuffix(s, "s")
 }
 
